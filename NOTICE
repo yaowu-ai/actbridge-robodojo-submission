@@ -1,0 +1,15 @@
+ActBridge_Agent (policy/ActBridge_Agent, including the vendored actbridge library)
+Copyright 2026 Yaowu Tech (team ActBridge)
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+The code agent (actbridge/src/actbridge/agent/, src/actbridge_robodojo/agent.py) follows the design of
+PyRUA-Lean (https://github.com/DAGroup-PKU/PyRUA-Lean, Apache-2.0): a language model writes Python against a
+small robot API while the episode runs, objects are located with SAM 3 masks, and motions are sent as joint
+actions. It is a separate implementation; no PyRUA-Lean code or text is included.
+
+SAM 3 (facebook/sam3) is used as released, at the revision named in install.sh, under its own license; its
+checkpoint is downloaded by download_checkpoint.sh and is not part of this repository.
+
+eval.sh, setup_eval_env_client.sh and __init__.py are copied from XPolicyLab's policy/demo_policy;
+setup_eval_policy_server.sh extends demo_policy's script.

@@ -1,0 +1,22 @@
+policy_name: ActBridge_Agent
+protocol: ws
+host: localhost
+port: null
+bench_name: null
+task_name: null
+ckpt_name: null
+env_cfg_type: null
+seed: null
+action_type: joint
+gpu_id: null
+eval_batch: false
+# ActBridge_Agent's own keys (README "Configuration"). ACTBRIDGE_MODEL / ACTBRIDGE_EFFORT / ACTBRIDGE_SEGMENTER /
+# ACTBRIDGE_TRACE_DIR in the environment take precedence. The API endpoint and key come only from the environment
+# (ACTBRIDGE_API_BASE_URL, ACTBRIDGE_API_KEY).
+model: gpt-6.2-sol      # planning model, served through an OpenAI-style Responses API
+effort: high            # reasoning effort
+segmenter: null         # SAM 3 service URL; setup_eval_policy_server.sh starts one and sets ACTBRIDGE_SEGMENTER
+poll_s: 20.0            # longest get_action wait before answering {"wait": true}
+budget_s: 5400.0        # model wall time per episode; the agent then holds until the episode ends
+trace_dir: runs         # per-episode records (calls.jsonl, episodes.jsonl), relative to this directory
+log_level: INFO

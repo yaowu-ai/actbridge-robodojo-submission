@@ -1,0 +1,24 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+.env
+
+# Local evaluation downloads
+eval_result/
+comparison_results/
+eval_result_invalid/
+
+# macOS metadata
+.DS_Store
+
+.claude/settings.local.json
+policy/ActBridge_Agent/runs/
+policy/ActBridge_Agent/checkpoints/

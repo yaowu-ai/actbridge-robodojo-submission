@@ -1,0 +1,32 @@
+[project]
+name = "actbridge"
+version = "1.0.0"
+description = "Device layer of the actbridge code agent: device card, primitives, perception, the code agent runtime"
+readme = "README.md"
+requires-python = ">=3.13"
+license = "Apache-2.0"
+dependencies = [
+    "deepagents>=0.7.23",
+    "langchain-core>=1.6.12",
+    "langchain-openai>=1.7.2",
+    "msgpack>=1.2.3",
+    "msgpack-numpy>=0.4.8",
+    "numpy>=2.5.3",
+    "pillow>=12.3.0",
+    "pydantic>=2.14.0",
+    "python-dotenv>=1.2.4",
+    "pyyaml>=6.0.3",
+    "websockets>=16.1.1",
+]
+
+[project.scripts]
+actbridge = "actbridge:main"
+
+[build-system]
+requires = ["uv_build>=0.12.16,<0.13.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.1.1",
+]

@@ -1,0 +1,39 @@
+[project]
+name = "actbridge-robodojo"
+version = "1.0.0"
+description = "The actbridge code agent as a RoboDojo / XPolicyLab policy (Agent track)"
+readme = "README.md"
+requires-python = ">=3.13"
+license = "Apache-2.0"
+dependencies = [
+    "actbridge",
+    "langchain>=1.4.4",
+    "langchain-openai>=1.7.2",
+    "msgpack>=1.1.2",
+    "msgpack-numpy>=0.4.8",
+    "numpy>=2.3.3",
+    "pillow>=11.3.0",
+    "python-dotenv>=1.2.3",
+    "websockets>=15.0.1",
+]
+
+[project.scripts]
+actbridge-robodojo-agent = "actbridge_robodojo.agent:main"
+
+[build-system]
+requires = ["uv_build>=0.12.16,<0.13.0"]
+build-backend = "uv_build"
+
+[tool.uv.workspace]
+members = ["actbridge"]
+
+[tool.uv.sources]
+actbridge = { workspace = true }
+
+[dependency-groups]
+dev = [
+    "pytest>=9.1.1",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests", "actbridge/tests"]
