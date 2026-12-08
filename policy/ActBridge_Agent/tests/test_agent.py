@@ -47,7 +47,7 @@ class OneCellModel:
 def test_the_factory_builds_an_episode_that_traces_its_cells(tmp_path, monkeypatch):
     monkeypatch.setattr(agent_code, "HttpGatewayClient", OneCellModel)
     factory = agent_code.Factory("gpt-6.1-sol", CARD, tmp_path, AgentConfig(), segmenter=None)
-    device, bridge = JointDevice(step_lim=4, instruction="Fasten the nuts."), StepBridge(poll_s=1.0)  # give_up: 3 of 4 spent
+    device, bridge = JointDevice(instruction="Fasten the nuts."), StepBridge(poll_s=1.0)
     first = {**device.obs(), **OFFICIAL, "task_name": "fasten_screws"}
     device.start(bridge)
     agent = factory(bridge, first)
@@ -128,6 +128,25 @@ def test_the_description_is_the_environments_own_text_and_a_run_without_it_stops
     agent = factory(bridge, {**device.obs(), **OFFICIAL, "task_name": "stack_blocks"})
     assert "Official task description:\n" + DETAIL in agent.items[0]["content"][0]["text"]
     bridge.close()
+
+
+def test_the_model_is_told_no_step_limit_and_no_step_count():
+    """Committee review (2026-12-08): no reasoning or gating on step_lim or on the steps left."""
+    from actbridge.agent import runtime
+
+    text = "\n".join([agent_code.instructions(CARD), runtime.NUDGE, runtime.CELL_STOPPED, runtime.RUN_PYTHON["description"]])
+    for word in ("step_lim", "step limit", "step budget", "steps left", "steps are left", "budget", "{taken", "robo.steps"):
+        assert word not in text.lower(), word
+    device, bridge, records = JointDevice(step_lim=6), StepBridge(poll_s=1.0), []
+    assert "step_lim" not in device.obs()
+    device.start(bridge)
+    model = OneCellModel()
+    agent = runtime.CodeAgent(model, Robo(CARD, bridge), "", [], AgentConfig(), trace=records.append)
+    assert agent.run() == "gave_up"
+    outputs = [item["output"] for item in agent.items if item.get("type") == "function_call_output"]
+    assert outputs[0] == "{'ok': True}"  # the cell's own value (what robo.wait returned) and no footer after it
+    assert all("steps" not in out and "taken" not in out for out in outputs)
+    assert [r["steps"] for r in records if "cell" in r][0] == 3  # the trace record still has the cell's steps
 
 
 def test_only_the_environments_description_depends_on_the_task(tmp_path):

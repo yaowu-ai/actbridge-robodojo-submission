@@ -1,6 +1,6 @@
 # ActBridge_Agent: development log
 
-v1.0, the first public release, is internal version 4.3.2. The table lists internal versions.
+v1.0, the first public release, is internal version 4.3.2; v1.1 is v1.0 without the step limit. The table lists internal versions.
 
 All runs were local self-tests on RoboDojo's public evaluation layouts: seeds 0 and 1 for development, seed 2 held
 out. They ran on RunPod RTX GPUs and were scored by RoboDojo's own client and `summarize`.
@@ -15,6 +15,7 @@ out. They ran on RunPod RTX GPUs and were scored by RoboDojo's own client and `s
 | 4.3.1 | 11-20 | Clean package: general skills first built during work on one or two evaluation tasks withdrawn (`pour`, `grip_side`, `measure_upright`, `outline`, `fit_outline`, `slide`, `touch`, `insert`, `set_down`, `program`); the description read from the observation; model `gpt-6.2-sol` | no |
 | 4.3.2 | 11-21 | 600 s limit on a cell's own computing time; the record of a given-up episode fixed | no |
 | **v1.0** (public) | 12-05 | 4.3.2 packaged as this XPolicyLab adapter (below) | no |
+| **v1.1** (public) | 12-08 | v1.0 without the episode's step limit, after the committee's code review (below) | no |
 
 ## Submitted self-test (2026-11-23)
 
@@ -42,3 +43,15 @@ The agent, its prompt, tools, skills and constants are those of commit `da4ebac`
 7. Repository: our RunPod orchestration, measurement scripts and internal notes are left out.
 
 Tests: 110 CPU tests (`uv run pytest -q`); XPolicyLab's `EVAL_ENV_TYPE=debug` closed loop, plain and with `DEBUG_OBS_ENCODED=1`, 10 of 10 episodes each (XPolicyLab main 6c6fb8e, 2026-12-05). No simulator episode has been run with this package yet.
+
+## v1.0 → v1.1 (committee review, 2026-12-08)
+
+The committee's code review found that v1.0 reasons and gates on `step_lim` and the steps left, which the rules do not allow. v1.1 removes the step limit everywhere:
+
+1. `deploy.py` no longer reads `TASK_ENV.step_lim`; the observation is `get_obs()` unchanged.
+2. Cell outputs no longer end with a step footer. `robo.steps()`, the `steps` entry of `robo.state()` and the `steps` entry in the replies of `move_to`, `set_gripper`, `home` and `wait` are removed. Kept `cam_head` frames are numbered in order (`show(frame=k)`), not by step. Step counts stay in the trace records only.
+3. `knowledge.md` and the episode rules no longer mention a step budget.
+4. `robo.give_up()` is no longer gated on the share of the limit spent: without `sure=True` it asks the model to look again, with it the agent gives up.
+5. The motion driver no longer stops a move at the limit; RoboDojo ends the episode.
+
+Tests: 113 CPU tests. No simulator episode has been run with v1.1, and nothing in it was chosen from rollout results. The submitted self-test (`v4.3.1-s0`, 63.29) ran with the step limit visible to the model.

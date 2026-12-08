@@ -62,12 +62,41 @@ def test_a_waiting_policy_is_asked_again_without_stepping_or_new_observations():
                             "update_obs", "get_action", "get_action"]
 
 
-def test_observations_carry_the_step_limit_and_nothing_else_from_the_env():
+def test_observations_carry_nothing_from_the_env_object():
     env = FakeEnv(succeed_after=1)
     env.task_name, env.env_seeds = "push_T", [7]
     client = FakeClient([[{"s": 0}]])
     deploy.eval_one_episode(env, client)
-    assert client.sent == [{"state": {}, "step_lim": 50}]
+    assert client.sent == [{"state": {}}]  # get_obs() as it is: no step limit, step counter, task name or seed
+
+
+def test_the_loop_reads_only_the_standard_calls_of_the_environment():
+    class Strict(FakeEnv):
+        def __getattribute__(self, name):
+            if name in {"step_lim", "take_action_cnt", "success"} and Strict.watching:
+                raise AssertionError(f"deploy.py read TASK_ENV.{name}")
+            return object.__getattribute__(self, name)
+
+    Strict.watching = False
+    env = Strict(succeed_after=3)
+    real_end, real_take = FakeEnv.is_episode_end, FakeEnv.take_action
+
+    def unwatched(method):
+        def call(self, *args):
+            Strict.watching = False
+            try:
+                return method(self, *args)
+            finally:
+                Strict.watching = True
+        return call
+
+    Strict.is_episode_end, Strict.take_action = unwatched(real_end), unwatched(real_take)
+    Strict.watching = True
+    try:
+        deploy.eval_one_episode(env, FakeClient([[{"s": i} for i in range(3)]]))
+    finally:
+        Strict.watching = False
+    assert env.end
 
 
 def test_the_loop_never_writes_to_the_environment():

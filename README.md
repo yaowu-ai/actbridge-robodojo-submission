@@ -70,7 +70,7 @@ The figure at the top shows the parts; a process-level diagram is in the
 
   | Group | Calls |
   | --- | --- |
-  | Reading | `task`, `state`, `steps`, `show`, `image`, `history`, `camera_info` |
+  | Reading | `task`, `state`, `show`, `image`, `history`, `camera_info` |
   | Geometry | `project`, `back_project`, `triangulate` |
   | Perception | `segment`, `locate` (SAM 3 masks; size and position from the visual hull of two or more views) |
   | Motion | `move_to`, `turn_held`, `set_gripper`, `home`, `park`, `wait` |
@@ -147,7 +147,8 @@ Earlier internal versions (2.0 to 4.2, October and early November 2026) used per
 the committee's earlier answers allowed. After the rules of 14 November, version 4.3 removed them, and version
 4.3.1 also withdrew every general-looking skill that had first been built while working on one or two evaluation
 tasks (`pour`, `slide`, `insert` and others). What remains was developed and measured in comparisons pooled over
-many tasks on the public layouts of seeds 0 and 1. v1.0 is internal version 4.3.2 packaged for XPolicyLab. The
+many tasks on the public layouts of seeds 0 and 1. v1.0 is internal version 4.3.2 packaged for XPolicyLab; v1.1 is v1.0
+with the episode's step limit removed from what the agent reads and decides on, after the committee's code review. The
 [review notes](policy/ActBridge_Agent/docs/agent_submission.md) state all of this in detail.
 
 ## Paper

@@ -1,6 +1,6 @@
-# ActBridge_Agent v1.0: notes for the Agent Track review
+# ActBridge_Agent v1.1: notes for the Agent Track review
 
-v1.0 is our first public release. Its internal version is 4.3.2, and the internal version numbers below (2.0–4.3.2) refer to our own development history.
+v1.0 was our first public release (internal version 4.3.2). v1.1 is v1.0 with the episode's step limit removed from everything the agent reads or decides on, after the committee's code review of 2026-12-08 (section 7.7). The internal version numbers below (2.0–4.3.2) refer to our own development history.
 
 This file shows what the RoboDojo Agent Track Rules (published 2026-11-14) ask a submission to make reviewable:
 - the fixed harness, its tools, memory and context assembly;
@@ -14,7 +14,7 @@ Paths are relative to this adapter's directory.
 ## 1. The system in one page
 
 ```text
-RoboDojo client (deploy.py) ──obs + step_lim──> XPolicyLab policy server ──> model.py (Model)
+RoboDojo client (deploy.py) ──────obs─────────> XPolicyLab policy server ──> model.py (Model)
         ▲                                                                       │
         └────────── joint action chunks / {"wait": true} ──────────────────────┘
                                                                                 │ StepBridge
@@ -31,7 +31,7 @@ The first observation of an episode starts the agent thread. The model gets:
 - an opening message with the instruction, the official Detail Description and the current `cam_head` image;
 - one tool, `run_python`.
 
-Each cell runs to its end. Motions inside a cell happen in order on the robot, and each returns what was measured afterwards. While the model is thinking, `get_action` answers `{"wait": true}` and the client asks again without stepping. The episode ends when RoboDojo ends it, on success or at the step limit. The agent never declares success.
+Each cell runs to its end. Motions inside a cell happen in order on the robot, and each returns what was measured afterwards. While the model is thinking, `get_action` answers `{"wait": true}` and the client asks again without stepping. The episode ends when RoboDojo ends it, on success or at the step limit. The agent never declares success, and it is not told the step limit or how many steps it has used.
 
 The fixed parts are the same for every task and every episode: one system text, one tool, one robot API, one sandbox, one motion layer and one set of budgets. Nothing is chosen by task name, seed, layout or object. The task name reaches the policy server only as XPolicyLab's standard run setting, and it is written into the episode's trace record. It is not in any text the model reads, and not in anything the model's code can read.
 
@@ -60,12 +60,12 @@ The skill library is `robo` (`agent/robo.py`, described in `knowledge.md`):
 
 | Group | Calls | What they are |
 | --- | --- | --- |
-| Reading | `task`, `state`, `steps`, `show`, `image`, `history`, `camera_info` | the instruction, the arms' grasp points, wrist angles and gripper readings, the step count and limit, camera images now and from earlier steps of this episode, camera intrinsics and poses |
+| Reading | `task`, `state`, `show`, `image`, `history`, `camera_info` | the instruction, the arms' grasp points, wrist angles and gripper readings, camera images now and from earlier steps of this episode, camera intrinsics and poses |
 | Geometry | `project`, `back_project`, `triangulate` | pinhole camera geometry: world point to pixel, pixel ray to a horizontal plane, two-view triangulation with the ray gap |
 | Perception | `segment`, `locate` | one SAM 3 mask from a text prompt or a pixel; an object's measured top, footprint and orientation from the masks in two or more views (visual hull) or one view |
 | Motion | `move_to`, `turn_held`, `set_gripper`, `home`, `park`, `wait` | a straight-line move of the grasp point with a given wrist, solved in joint space and checked for reachability before anything moves; turning a held object where the turn is reachable; gripper open/close with a settled reading; return to the start pose; a fixed out-of-the-way pose; holding still |
 | Planning | `can_reach`, `reach_options`, `plan_grip` | reachability queries: which arms and wrists reach a point, or carry an object from one point to another |
-| Other | `help`, `give_up` | call descriptions; give up an impossible task (refused while more than a quarter of the step budget is left) |
+| Other | `help`, `give_up` | call descriptions; give up an impossible task (the first call only asks the model to look again; `sure=True` confirms it) |
 
 None of them contains a task procedure, a waypoint or a threshold of any task.
 
@@ -81,11 +81,11 @@ All of them end with the episode. The only files written are the trace records (
 
 - **Observation.** The agent uses:
   - the three RGB images, the arms' joint states, flange poses and gripper readings;
-  - `instruction` and `extra_info.detailed_instruction`;
-  - `step_lim`, which `deploy.py` adds from the environment object, as the official `GPT_6_Astra_Direct_EEF` baseline does.
+  - `instruction` and `extra_info.detailed_instruction`.
 
   Nothing else in the observation is used.
-- **From the environment object.** Only the standard `get_obs()`, `take_action()` and `is_episode_end()` calls, plus `step_lim`. It reads no step counter (the policy counts the steps it played), no success flag, score, reward, layout, object pose or checker state. It writes nothing to the environment object. `tests/test_deploy.py` checks both.
+- **From the environment object.** Only the standard `get_obs()`, `take_action()` and `is_episode_end()` calls. It reads no step limit, no step counter, no success flag, score, reward, layout, object pose or checker state. It writes nothing to the environment object. `tests/test_deploy.py` checks both.
+- **Steps.** The policy counts the steps it played itself, for its trace records and to avoid keeping the same `cam_head` frame twice. The model never sees that count: cell outputs have no step footer, no `robo` call returns a step count, and the kept frames are numbered in order (`robo.history()`, `show(frame=k)`). It is not compared with any limit. `tests/test_agent.py::test_the_model_is_told_no_step_limit_and_no_step_count` checks the system text and the cell outputs.
 - **Actions.** Every action goes through `take_action` and uses one control step. While the model thinks, no step is taken, skipped or added. When the agent stops before the episode ends (it gave up, or its 5400 s model budget ran out), the adapter sends hold actions until RoboDojo ends the episode. The policy never resets the environment and never sees the official result.
 - **Camera geometry.** The intrinsics and the head camera's pose come from RoboDojo's public camera configuration. The wrist cameras' mounts on the flange were fitted once from our traced runs against the simulator's camera matrices (`actbridge/src/actbridge/devices/robodojo_dual_x5.yaml`, `cameras`). These are properties of the robot, the same for every task.
 
@@ -151,3 +151,18 @@ Its agent, prompt, tools and constants are those of internal 4.3.2. `docs/develo
 - **Scores:** Generalization 49.62, Precision 49.52, Long-Horizon 63.58, Memory 90.43. Their mean, the Agent-board score, is **63.29** (SR 56.27).
 
 Every unit ran once. Units interrupted by infrastructure (cut off by our runner, a host restart) were resumed from RoboDojo's own per-episode manifest under the same run. No unit was rerun for its score.
+
+**7.7 v1.1: the step limit is removed (committee review, 2026-12-08).** v1.0 and the self-test run `v4.3.1-s0` gave the agent the episode's step limit:
+- `deploy.py` read `TASK_ENV.step_lim` and added it to each observation;
+- the footer of every cell said `N steps in this cell; X of Y taken`, and `robo.steps()` / `robo.state()["steps"]` returned the same two numbers;
+- the system text told the model that the step budget is what limits it;
+- `robo.give_up` was refused while more than a quarter of the limit was left, and the motion driver stopped a move when the count reached the limit.
+
+The committee ruled that reasoning or gating on `step_lim` or on the steps left is not allowed. v1.1 removes all of it:
+- `deploy.py` passes `get_obs()` on unchanged;
+- cell outputs have no footer; `robo.steps` is gone and `robo.state()` has only the arms; the replies of `move_to`, `set_gripper`, `home` and `wait` no longer carry a `steps` entry; kept `cam_head` frames are numbered in order instead of by step (`show(frame=k)`);
+- the system text does not mention a step budget;
+- `robo.give_up()` asks the model to look again, and `robo.give_up(sure=True)` gives up;
+- the driver knows no limit: RoboDojo ends the episode.
+
+The self-test score of 7.6 was obtained with the step limit visible, so it does not describe v1.1. We have run no simulator episode with v1.1 and chose nothing in it from rollout results.

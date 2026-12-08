@@ -43,6 +43,13 @@ class BoxSegmenter:
         return [mask] if prompt == "box" and mask.pixels else []
 
 
+def _steps(robo, call):
+    """The control steps `call` had the device play (replies carry no step count: the driver's own counter)."""
+    before = robo.driver.steps
+    call()
+    return robo.driver.steps - before
+
+
 @pytest.fixture
 def robo():
     device = SceneDevice()
@@ -59,7 +66,7 @@ def test_state_reads_the_start_pose_as_level_and_open(robo):
     for arm in ("left", "right"):
         assert state[arm]["pitch"] == pytest.approx(0, abs=0.1) and state[arm]["yaw"] == pytest.approx(0, abs=0.1)
         assert state[arm]["gripper"] == 1.0 and not state[arm]["holding"]
-    assert state["steps"] == {"taken": 0, "limit": 2000}
+    assert set(state) == {"left", "right"}
 
 
 def test_move_to_reaches_the_point_with_the_wrist_down_and_reports_it(robo):
@@ -100,21 +107,26 @@ def test_back_project_and_project_are_inverse(robo):
 
 
 def test_give_up_stops_the_device(robo):
-    robo.driver.steps = robo.device.step_lim * 3 // 4  # the policy counts the steps it played
     robo.give_up(sure=True)
     with pytest.raises(RoboError):
         robo.wait(3)
 
 
-def test_give_up_with_more_than_a_quarter_left_only_says_how_much_is_left(robo):
-    with pytest.raises(RoboError, match="steps are left"):
+def test_give_up_without_sure_only_asks_to_look_again_and_names_no_step_count(robo):
+    with pytest.raises(RoboError, match="another way") as refused:
         robo.give_up()
+    assert not any(ch.isdigit() for ch in str(refused.value))
     robo.wait(3)  # the episode goes on
-    with pytest.raises(RoboError, match="another way"):  # sure or not
-        robo.give_up(sure=True)
-    robo.driver.steps = robo.device.step_lim * 4 // 5
-    robo.give_up()
+    assert not robo.finished
+    robo.give_up(sure=True)
     assert robo.finished
+
+
+def test_robo_has_no_step_count_or_step_limit_to_read(robo):
+    assert not hasattr(robo, "steps") and set(robo.state()) == {"left", "right"}
+    texts = [robo.help()] + [robo.help(name) for name in dir(robo) if not name.startswith("_") and callable(getattr(robo, name))]
+    for text in texts:
+        assert not any(word in text.lower() for word in ("step_lim", "step limit", "step budget", "steps left", "steps are left"))
 
 
 def test_angles_left_out_keep_their_value_and_the_start_image_stays(robo):
@@ -171,9 +183,11 @@ def test_without_a_model_a_pointed_box_is_measured_and_phrases_are_refused(paint
 
 def test_a_gripper_change_ends_once_the_fingers_stop_and_reports_the_gap(robo):
     robo.device.held = 0.33  # closes on something 3.3 cm across
+    before = robo.driver.steps
     closed = robo.set_gripper("right", robo.CLOSE)
     assert closed["holding"] and closed["width_m"] == pytest.approx(0.033, abs=0.002)
-    assert closed["steps"] == CARD.gripper.min_settle_checks < CARD.gripper.max_close_checks + 1
+    assert "steps" not in closed
+    assert robo.driver.steps - before == CARD.gripper.min_settle_checks < CARD.gripper.max_close_checks + 1
     assert "width_m" not in robo.set_gripper("right", robo.OPEN)
 
 
@@ -222,7 +236,7 @@ def test_both_arms_go_home_in_the_same_steps(robo):
     went = robo.home("both")
     assert went["left"]["ok"] and went["right"]["ok"]
     # One joint-space ramp for both arms, and no hold at home once the joints are there.
-    assert robo.device.steps - before == went["left"]["steps"] == math.ceil(travel / CARD.recovery.joint_step - 1e-9)
+    assert "steps" not in went["left"] and robo.device.steps - before == math.ceil(travel / CARD.recovery.joint_step - 1e-9)
     for arm in ("left", "right"):
         np.testing.assert_allclose(robo.device.joints[arm], 0.0, atol=CARD.recovery.settle_tolerance)
 
@@ -432,27 +446,28 @@ class DemoDevice(JointDevice):
         return obs
 
 
-def test_frames_are_kept_during_waits_and_shown_again_by_step(monkeypatch):
+def test_frames_are_kept_during_waits_and_shown_again_by_number(monkeypatch):
     device = DemoDevice()
     bridge = StepBridge(poll_s=1.0)
     device.start(bridge)
     robo = Robo(CARD, bridge)
     try:
-        assert robo.wait(20) == {"steps": 20}
-        assert robo.history() == [0, 5, 10, 15, 20]
-        assert abs(int(robo.image("cam_head", step=12)[0, 0, 0]) - 40) <= 2  # the frame kept at step 10
-        assert abs(int(robo.image("cam_head", step=0)[0, 0, 0]) - 0) <= 2
-        robo.show("cam_head", step=12)
-        assert robo.shown[-1][0] == "cam_head at step 12"
-        with pytest.raises(RoboError, match="no frame after step 20"):
-            robo.image("cam_head", step=300)  # v4.0-ab5: asked for steps not reached yet and got the latest frame
+        assert robo.wait(20) == {"ok": True} and robo.driver.steps == 20
+        assert robo.history() == [0, 1, 2, 3, 4]  # frame numbers in order, not step counts
+        assert abs(int(robo.image("cam_head", frame=2)[0, 0, 0]) - 40) <= 2  # the frame kept at step 10
+        assert abs(int(robo.image("cam_head", frame=0)[0, 0, 0]) - 0) <= 2
+        robo.show("cam_head", frame=2)
+        assert robo.shown[-1][0] == "cam_head frame 2"
+        with pytest.raises(RoboError, match="no frame after frame 4"):
+            robo.image("cam_head", frame=300)  # a frame not taken yet must not give the latest one
         with pytest.raises(RoboError, match="only cam_head"):
-            robo.image("cam_left_wrist", step=5)
+            robo.image("cam_left_wrist", frame=1)
         import actbridge.agent.robo as robo_module
         monkeypatch.setattr(robo_module, "HISTORY_LIMIT", 6)
         robo.wait(20)
         kept = robo.history()
-        assert len(kept) <= 6 and kept[0] == 0 and kept[-1] == 40, kept  # the start and the latest stay
+        assert len(kept) <= 6 and kept[0] == 0 and kept[-1] == 8, kept  # the start and the latest stay
+        assert abs(int(robo.image("cam_head", frame=8)[0, 0, 0]) - 160) <= 2  # numbers survive the thinning
     finally:
         bridge.close()
 
@@ -480,7 +495,7 @@ def test_a_move_with_the_gripper_closed_carries_in_the_cards_shorter_hops():
             grip_z = CARD.table.z + BOX["height"] / 2
             robo.move_to("right", [x, y, grip_z + 0.10], pitch=90, yaw=0)
             robo.set_gripper("right", robo.CLOSE if close else robo.OPEN)
-            steps[close] = robo.move_to("right", [x - 0.12, y, grip_z + 0.10])["steps"]
+            steps[close] = _steps(robo, lambda: robo.move_to("right", [x - 0.12, y, grip_z + 0.10]))
         finally:
             bridge.close()
     assert CARD.manipulation.hold_hop_length < CARD.manipulation.hop_length
@@ -508,9 +523,9 @@ def test_park_puts_the_fingers_down_in_front_of_the_mount_and_the_next_grasp_tur
     parked = robo.park("right")["right"]
     assert parked["ok"] and parked["pitch"] == pytest.approx(90, abs=2)
     assert parked["tip"][1] == pytest.approx(CARD.arms["right"].base[1] + CARD.manipulation.park_forward, abs=0.01)
-    from_park = robo.move_to("right", target, pitch=90, yaw=0)["steps"]
+    from_park = _steps(robo, lambda: robo.move_to("right", target, pitch=90, yaw=0))
     robo.home("right")
-    from_home = robo.move_to("right", target, pitch=90, yaw=0)["steps"]
+    from_home = _steps(robo, lambda: robo.move_to("right", target, pitch=90, yaw=0))
     assert from_park < from_home
 
 
@@ -518,10 +533,10 @@ def test_an_open_gripper_turns_faster_than_a_closed_one(robo, monkeypatch):
     manipulation = CARD.manipulation.model_copy(update={"free_turn_deg": 20.0})
     monkeypatch.setattr(robo, "card", CARD.model_copy(update={"manipulation": manipulation}))
     target = [0.25, -0.2, CARD.table.z + 0.2]
-    turn = robo.move_to("right", target, pitch=90, yaw=0)["steps"]  # 90 deg from the start pose, open
+    turn = _steps(robo, lambda: robo.move_to("right", target, pitch=90, yaw=0))  # 90 deg from the start pose, open
     robo.home("right")
     robo.set_gripper("right", robo.CLOSE)
-    closed = robo.move_to("right", target, pitch=90, yaw=0)["steps"]
+    closed = _steps(robo, lambda: robo.move_to("right", target, pitch=90, yaw=0))
     assert turn < closed
 
 

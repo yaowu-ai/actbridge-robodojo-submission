@@ -18,7 +18,7 @@ import numpy as np
 from PIL import Image
 
 from actbridge.agent.bridge import StepBridge
-from actbridge.agent.driver import Driven, Driver, jsonable, step_limit
+from actbridge.agent.driver import Driven, Driver, jsonable
 from actbridge.device.card import DeviceCard
 from actbridge.device.robodojo import RoboDojoObs
 from actbridge.errors import ActBridgeError, PerceptionError
@@ -30,7 +30,7 @@ from actbridge.perception.segment import Mask, Segmenter, measure
 from actbridge.primitives.motion import HoldStill, JointHome, MoveTip, SetGripper, fingertip
 
 ARMS = ("left", "right")
-HISTORY_CAMERA = "cam_head"  # the camera whose frames are kept for looking back (`image(step=...)`)
+HISTORY_CAMERA = "cam_head"  # the camera whose frames are kept for looking back (`image(frame=...)`)
 HISTORY_LIMIT = 400  # frames kept; beyond it every other old one is dropped, so the whole episode stays covered
 WAIT_CHUNK = 5  # `wait` holds in chunks this long and keeps a frame after each (a demonstration is seen every 5 steps)
 LOCATE_DISAGREE = 0.02  # a re-measured center this far from the previous one is flagged
@@ -63,7 +63,8 @@ class Robo:
         self.shown: list[tuple[str, np.ndarray]] = []  # images to attach to the next reply
         self.masks: dict[str, Mask] = {}  # the last mask found in each camera
         self.grip_views: dict[str, GripView] = {}  # per arm: what the hold check compares the wrist view with
-        self.frames: list[tuple[int, bytes]] = []  # (episode step, JPEG of the HISTORY_CAMERA frame), oldest first
+        self.frames: list[tuple[int, int, bytes]] = []  # (frame number, step it was taken at, JPEG), oldest first
+        self.frame_count = 0  # frames taken so far: the model sees frame numbers, never step counts
         self.located: list[tuple[str | None, np.ndarray]] = []  # (phrase or None for a pointed object, center)
         self.finished = False
         first = self._obs()
@@ -82,19 +83,8 @@ class Robo:
         """The task instruction of this episode."""
         return self._obs().instruction
 
-    def _budget(self) -> tuple[int, int] | None:
-        """(steps taken, step limit): the steps counted by this episode's driver, the limit as the deploy adapter
-        tags it onto the observation; None without a limit."""
-        limit = step_limit(self._obs().raw)
-        return None if limit is None else (self.driver.steps, limit)
-
-    def steps(self) -> dict[str, int | None]:
-        """Control steps taken and the episode's limit."""
-        spent = self._budget()
-        return {"taken": self.driver.steps, "limit": spent[1] if spent else None}
-
     def state(self) -> dict[str, Any]:
-        """Each arm's grasp point, wrist angles, gripper reading and command, and the step budget."""
+        """Each arm's grasp point, wrist angles, gripper reading and command."""
         obs = self._obs()
         arms = {}
         for arm in ARMS:
@@ -103,7 +93,7 @@ class Robo:
             arms[arm] = {"tip": fingertip(pose, self.card.gripper.fingertip_offset), "pitch": pitch, "yaw": yaw,
                          "roll": roll, "gripper": obs.gripper(arm), "gripper_command": self.driver.commands.get(arm),
                          "holding": self._holding(arm, obs)}
-        return jsonable({**arms, "steps": self.steps()})
+        return jsonable(arms)
 
     def _holding(self, arm: str, obs: RoboDojoObs) -> bool:
         return self._hold_check(arm, obs)[0]
@@ -156,26 +146,26 @@ class Robo:
             return closed, "wrist view unsure: gripper reading", round(change, 1)
         return change <= spec.hold_patch_diff, "wrist view", round(change, 1)
 
-    def image(self, camera: str = "cam_head", start: bool = False, step: int | None = None) -> np.ndarray:
+    def image(self, camera: str = "cam_head", start: bool = False, frame: int | None = None) -> np.ndarray:
         """The camera's current RGB image, [height, width, 3] uint8, row 0 at the top. With `start`, its image at
-        the episode's start; with `step`, cam_head's frame kept at or just before that episode step (`history()`
-        lists them: one after every move and every 5 steps of a wait)."""
-        if step is not None:
+        the episode's start; with `frame`, cam_head's kept frame of that number, or the nearest kept one before it
+        (`history()` lists them: frame 0 is the start, then one after every move and several during a wait)."""
+        if frame is not None:
             if camera != HISTORY_CAMERA:
-                raise RoboError(f"only {HISTORY_CAMERA} frames are kept; image({HISTORY_CAMERA!r}, step=...)")
-            if self.frames and step > self.frames[-1][0]:
-                raise RoboError(f"no frame after step {self.frames[-1][0]} yet (the episode is there now); "
-                                f"robo.history() lists the kept steps")
-            earlier = [frame for frame in self.frames if frame[0] <= step] or self.frames[:1]
-            return np.asarray(Image.open(io.BytesIO(earlier[-1][1])).convert("RGB"))
+                raise RoboError(f"only {HISTORY_CAMERA} frames are kept; image({HISTORY_CAMERA!r}, frame=...)")
+            if self.frames and frame > self.frames[-1][0]:
+                raise RoboError(f"no frame after frame {self.frames[-1][0]} yet (the episode is there now); "
+                                f"robo.history() lists the kept frames")
+            earlier = [kept for kept in self.frames if kept[0] <= frame] or self.frames[:1]
+            return np.asarray(Image.open(io.BytesIO(earlier[-1][2])).convert("RGB"))
         images = (self.start if start else self._obs()).images()
         if camera not in images:
             raise RoboError(f"no image from {camera!r}; cameras: {sorted(images)}")
         return images[camera]
 
-    def show(self, *cameras: str, step: int | None = None, crop: Any = None) -> dict[str, Any] | None:
-        """Attach these cameras' current images to the reply of this cell (default: cam_head); with `step`,
-        cam_head's frame kept at that episode step.
+    def show(self, *cameras: str, frame: int | None = None, crop: Any = None) -> dict[str, Any] | None:
+        """Attach these cameras' current images to the reply of this cell (default: cam_head); with `frame`,
+        cam_head's kept frame of that number.
 
         With `crop=(row0, col0, row1, col1)` (pixels of that camera), only that part is attached, enlarged so
         small things can be told apart. A pixel (r, c) of the enlarged image is
@@ -183,8 +173,8 @@ class Robo:
         `back_project` or `triangulate`. Returns {"scale": ..., "origin": (row0, col0)} when cropping."""
         reply = None
         for camera in cameras or ("cam_head",):
-            image = self.image(camera, step=step)
-            label = camera if step is None else f"{camera} at step {step}"
+            image = self.image(camera, frame=frame)
+            label = camera if frame is None else f"{camera} frame {frame}"
             if crop is not None:
                 image, reply = self._crop(image, crop)
                 label += (f" crop rows {reply['origin'][0]}-{reply['end'][0]}, cols {reply['origin'][1]}-{reply['end'][1]}, "
@@ -209,8 +199,8 @@ class Robo:
         return np.asarray(part), {"scale": scale, "origin": (r0, c0), "end": (r1, c1)}
 
     def history(self) -> list[int]:
-        """The episode steps at which a cam_head frame was kept, oldest first (look at one with image/show(step=))."""
-        return [step for step, _ in self.frames]
+        """The numbers of the cam_head frames kept, oldest first (look at one with image/show(frame=))."""
+        return [number for number, _, _ in self.frames]
 
     def _record(self, obs: RoboDojoObs | None = None) -> None:
         obs = obs or self._obs()
@@ -218,11 +208,12 @@ class Robo:
         if image is None:
             return
         step = self.driver.steps
-        if self.frames and self.frames[-1][0] == step:
+        if self.frames and self.frames[-1][1] == step:
             return
         buffer = io.BytesIO()
         Image.fromarray(np.asarray(image, dtype=np.uint8)).save(buffer, format="JPEG", quality=90)
-        self.frames.append((int(step), buffer.getvalue()))
+        self.frames.append((self.frame_count, int(step), buffer.getvalue()))
+        self.frame_count += 1
         if len(self.frames) > HISTORY_LIMIT:  # thin the older half, keep the start
             half = len(self.frames) // 2
             self.frames = self.frames[:1] + self.frames[1:half][1::2] + self.frames[half:]
@@ -510,7 +501,7 @@ class Robo:
                                  "it; robo keeps the grip closed either way")
         return jsonable({"ok": driven.result.success, "tip": data.get("tip"), "error_m": data.get("error_m"),
                          "pitch": reached[0], "yaw": reached[1], "roll": reached[2], "clamped": clamped,
-                         "failure": driven.result.failure_code, "steps": driven.steps, "gripper": obs.gripper(arm),
+                         "failure": driven.result.failure_code, "gripper": obs.gripper(arm),
                          "holding": held, "hold_check": how, **({} if change is None else {"hold_change": change}),
                          **note, **({} if adjusted is None else {"adjusted": adjusted})})
 
@@ -723,7 +714,7 @@ class Robo:
             self.grip_views.pop(arm, None)
         driven = self._drive(SetGripper(arm, float(np.clip(opening, 0.0, 1.0))))
         obs = self._obs()
-        reply = {"gripper": obs.gripper(arm), "holding": self._holding(arm, obs), "steps": driven.steps}
+        reply = {"gripper": obs.gripper(arm), "holding": self._holding(arm, obs)}
         if opening < 0.5:
             reply["width_m"] = driven.result.data.get("width_m")
         return jsonable(reply)
@@ -748,7 +739,7 @@ class Robo:
         for name in arms:
             if driven.result.success:
                 self.driver.commands[name] = grippers[name]
-            results[name] = {"ok": driven.result.success, "failure": driven.result.failure_code, "steps": driven.steps}
+            results[name] = {"ok": driven.result.success, "failure": driven.result.failure_code}
             if grippers[name] < 0.5:
                 results[name]["kept_closed"] = ("the fingers read closed on something, so the grip stays closed; "
                                                 f"home('{name}', open_gripper=True) opens it")
@@ -779,11 +770,11 @@ class Robo:
         """Hold everything still for a few control steps (something settling or playing out)."""
         if self.finished:
             raise RoboError("give_up() was called: the episode is over")
-        left, spent = max(1, min(int(steps), 50)), 0
+        left = max(1, min(int(steps), 50))
         while left > 0:  # in chunks, keeping a frame after each
-            driven = self._drive(HoldStill(min(left, WAIT_CHUNK)))
-            spent, left = spent + driven.steps, left - WAIT_CHUNK
-        return {"steps": spent}
+            self._drive(HoldStill(min(left, WAIT_CHUNK)))
+            left -= WAIT_CHUNK
+        return {"ok": True}
 
     def help(self, name: str | None = None) -> str:
         """The description of `robo.<name>` (without a name: every call's first line)."""
@@ -797,15 +788,12 @@ class Robo:
 
     def give_up(self, sure: bool = False) -> None:
         """End the episode as failed, for a task that can't be done. A task that succeeds ends by itself (the
-        benchmark judges every step), so never call this to say you are finished. With more than a quarter of the
-        step budget left it only says so, `sure` or not: an episode given up early loses what it could still
-        do."""
-        # v4.0-ab6: an episode given up at step 432 of 1050 kept 0.15 of the score it could still raise; v4.0-full:
-        # two more gave up with sure=True at 121 of 700 and 787 of 1300.
-        spent = self._budget()
-        if spent and spent[1] and spent[0] < spent[1] * 0.75:
-            tail = "try another way (another arm, another grip, another order)"
-            raise RoboError(f"{spent[1] - spent[0]} of {spent[1]} steps are left: look "
-                            f"again (show) and carry on with what can still be done; {tail}")
+        benchmark judges every step), so never call this to say you are finished. Without `sure=True` it only
+        asks you to look again: an episode given up loses what it could still do."""
+        # The guard knows nothing about the episode's step limit or the steps played: it only asks once more.
+        if not sure:
+            raise RoboError("not given up: look again (show) and carry on with what can still be done; try another way "
+                            "(another arm, another grip, another order). For a task that is impossible, call "
+                            "robo.give_up(sure=True)")
         self.finished = True
         self.bridge.finish()

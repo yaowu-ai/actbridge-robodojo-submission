@@ -48,7 +48,7 @@ def test_cells_run_against_robo_and_their_output_returns_to_the_model():
     agent = _agent(model, device, records, nudges=0)
     assert agent.run() == "nudges_spent"
     outputs = [item["output"] for item in agent.items if item.get("type") == "function_call_output"]
-    assert outputs[0].startswith("0\n") and "True" in outputs[1] and "NameError" in outputs[2]
+    assert outputs[0] == "0" and "True" in outputs[1] and "NameError" in outputs[2]
     assert records[1]["steps"] > 0 and device.steps == records[1]["steps"]
     assert agent.usage["input_tokens"] == 40
 
@@ -72,7 +72,7 @@ def test_only_the_latest_images_keep_their_pixels_after_a_batch():
 
 
 def test_the_policy_runs_an_episode_until_the_agent_ends_it():
-    device = JointDevice(step_lim=4)  # give_up needs three quarters of the budget spent
+    device = JointDevice()
     summaries = []
 
     def factory(bridge, first):

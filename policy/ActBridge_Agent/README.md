@@ -71,15 +71,11 @@ The submitted configuration is `gpt-6.2-sol` at reasoning effort `high`, reached
 
 ## Notes
 
-- **`deploy.py` differs from `demo_policy` in two ways**, explained in its docstring:
-  1. It handles an explicit `{"wait": true}` reply by asking again without stepping the simulation.
-  2. It adds the episode's `step_lim` to each observation, as the official `GPT_6_Astra_Direct_EEF` baseline does.
-
-  Nothing else is read from the environment object, and nothing is written to it.
-- **Ending an episode.** The agent never ends an episode itself: RoboDojo ends it on success or at the step limit. When the agent gives up (it may do so only for an impossible task with at least three quarters of the steps spent) or runs out of `budget_s`, the adapter holds both arms until RoboDojo ends the episode.
+- **`deploy.py` differs from `demo_policy` in one way**, explained in its docstring: it handles an explicit `{"wait": true}` reply by asking again without stepping the simulation. The observation is passed on as `get_obs()` returns it. Nothing is read from the environment object besides the standard calls (no `step_lim`, since v1.1), and nothing is written to it.
+- **Ending an episode.** The agent never ends an episode itself: RoboDojo ends it on success or at the step limit. The agent does not know the step limit or how many steps are left. When the agent gives up (only for an impossible task, and only when it confirms with `sure=True`) or runs out of `budget_s`, the adapter holds both arms until RoboDojo ends the episode.
 - **Images.** `model.py` never decodes images: the policy server decodes every observation. The image grep finds one `Image.open`, in `actbridge/agent/robo.py`. It reads back the agent's own cam_head frame history, which it saved with Pillow from already-decoded observations.
 - **Records.** Each episode writes `runs/<model>/calls.jsonl` (every model reply and Python cell, with its output) and `runs/<model>/episodes.jsonl` (start and end records with token usage and steps).
-- **Version.** v1.0 is our first public release; internally it is version 4.3.2. Internal version numbers appear only in `docs/` and in run names such as `v4.3.1-s0`.
+- **Version.** v1.0 was our first public release (internal version 4.3.2). v1.1 is v1.0 without the step limit, after the committee's review (`docs/development_log.md`). Internal version numbers appear only in `docs/` and in run names such as `v4.3.1-s0`.
 - **Submitted self-test.** Seed 0, 46 non-Open configurations: Agent-board score 63.29. The summary is `results/v4.3.1-s0/official_summary.md` at the repository root, under the run's policy name `ActBridgeCode_gpt_6_2_sol`.
 - **Agent track review.** What the model reads, its tools and memory, and what is disclosed about development are in [docs/agent_submission.md](docs/agent_submission.md). The versions and runs are in [docs/development_log.md](docs/development_log.md).
 - **Tests.** `uv run pytest -q` in this directory runs 110 CPU tests. They cover the adapter and the agent against a kinematic X5, and need neither XPolicyLab nor a model.

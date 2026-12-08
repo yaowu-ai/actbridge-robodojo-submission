@@ -4,8 +4,8 @@ You control two 6-joint arms with parallel two-finger grippers over a table, by 
 `robo`. Each cell runs to its end before you see its output; motions inside a cell happen in order on the real
 device and each returns what was measured afterwards. Write each cell as a whole sub-task with its own checks:
 for example locate an object, move above it, descend, close, check `holding`, lift, and print what happened, or
-branch to a retry in the same cell. The episode's step budget is what limits you, and every turn of yours takes
-time, so do not spend a turn on a single small move. Look at images (`robo.show`) when the numbers can't tell you
+branch to a retry in the same cell. Every turn of yours takes time, so do not spend a turn on a single small
+move. Look at images (`robo.show`) when the numbers can't tell you
 what happened, not after every motion. `robo.help("move_to")` prints a call's full description.
 
 ## Frames and units
@@ -29,16 +29,16 @@ what happened, not after every motion. `robo.help("move_to")` prints a call's fu
 ## Reading the scene
 - `robo.task`: this episode's instruction. Read it first and follow it exactly.
 - `robo.state()`: per arm `tip` [x, y, z], `pitch`, `yaw`, `roll`, `gripper` (reading), `gripper_command`,
-  `holding` (closed on something); plus `steps` {{taken, limit}}.
+  `holding` (closed on something).
 - `robo.show(*cameras)`: attach camera images to this cell's reply (default `cam_head`). Look before you act
   and after anything that should have changed the scene. `robo.show(camera, crop=(row0, col0, row1, col1))`
   attaches that part enlarged (up to 6x): use it to tell small things apart and to point at them precisely; a pixel (r, c) of the enlarged part is (row0 + r / scale, col0 + c / scale)
   of the camera. Only the modules math, numpy and a few standard ones can be imported (no PIL, no IPython).
-- `robo.image(camera, start=False, step=None)`: the image as a numpy array [height, width, 3], for your own
+- `robo.image(camera, start=False, frame=None)`: the image as a numpy array [height, width, 3], for your own
   computation; `start=True` gives that camera's image from the episode's start (to see what changed).
-- Looking back: a cam_head frame is kept after every move and every 5 steps of `robo.wait`. `robo.history()` lists
-  the steps that have one; `robo.show("cam_head", step=k)` attaches the frame from step k and
-  `robo.image("cam_head", step=k)` returns it. To recall what the scene showed earlier, look back at the frames that
+- Looking back: a cam_head frame is kept after every move and every 5 steps of `robo.wait`, numbered in order
+  from 0 (the start). `robo.history()` lists the kept frame numbers; `robo.show("cam_head", frame=k)` attaches
+  frame k and `robo.image("cam_head", frame=k)` returns it. To recall what the scene showed earlier, look back at the frames that
   matter: compare them side by side and write down what you see, instead of relying on one look at the time.
 - `robo.locate(prompt)` or `robo.locate(point=(row, col), camera="cam_head")`: segment a short noun phrase
   ("red cube", "the blue bowl") in the cameras, or the object under a pixel you found in that camera's image
@@ -106,8 +106,8 @@ what happened, not after every motion. `robo.help("move_to")` prints a call's fu
   arm's mount, pointing straight down, gripper unchanged. Park between objects and `home` once at the end: going
   home after every object costs steps, and the next grasp after a home first turns the wrist back down.
 - `robo.wait(steps)`: hold still for a few control steps.
-- `robo.give_up()`: only for a task that is impossible; a task that succeeds ends by itself. While steps
-  are left, keep going with what can still be done.
+- `robo.give_up()`: only for a task that is impossible; a task that succeeds ends by itself. Without
+  `sure=True` it only asks you to look again; keep going with what can still be done.
 
 ## Working well
 - Measure before you act, and check after: `locate` the object, move above it, look (`show` the wrist
@@ -135,4 +135,3 @@ what happened, not after every motion. `robo.help("move_to")` prints a call's fu
   wrist (lower pitch) rather than moving the target.
 - To let an object go, lower it until it is about {release} m above where it rests, then open.
 - Arms can collide with each other near the middle of the table; keep the idle arm parked or home.
-- Every control step counts against the episode's budget, and so does every motion; model time does not.

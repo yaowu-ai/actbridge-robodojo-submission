@@ -17,7 +17,8 @@ KIN = {arm: ArmKinematics(CARD.kinematics, spec.base) for arm, spec in CARD.arms
 
 
 class JointDevice:
-    """Joint actions in; the flange pose (FK of the joints), the gripper and the step budget out.
+    """Joint actions in; the flange pose (FK of the joints) and the gripper out. It ends the episode after `step_lim`
+    steps, as the benchmark does, and never tells the policy that number.
 
     A gripper commanded closed reads `held` (0 = closed on nothing).
     """
@@ -36,8 +37,8 @@ class JointDevice:
             state[f"{arm}_arm_joint_state"] = self.joints[arm].tolist()
             state[f"{arm}_ee_pose"] = [*flange[:3, 3], *mat_to_quat(flange[:3, :3])]
             state[f"{arm}_ee_joint_state"] = [self.grip[arm]]
-        # What deploy.py sends: the environment's observation plus the step limit (the policy counts its steps).
-        return {"state": state, "vision": {}, "instruction": self.instruction, "step_lim": self.step_lim}
+        # What deploy.py sends: the environment's observation, nothing added.
+        return {"state": state, "vision": {}, "instruction": self.instruction}
 
     def apply(self, action: dict[str, Any]) -> None:
         self.actions.append(action)
@@ -49,7 +50,7 @@ class JointDevice:
         self.steps += 1
 
     def play(self, bridge: StepBridge, max_requests: int = 10_000) -> None:
-        """deploy.py's loop: observation, then actions (or a wait), until the agent finishes or the budget is spent."""
+        """deploy.py's loop: observation, then actions (or a wait), until the agent finishes or the episode's steps are spent."""
         for _ in range(max_requests):
             if self.steps >= self.step_lim:
                 break

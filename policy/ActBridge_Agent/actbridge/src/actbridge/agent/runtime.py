@@ -2,7 +2,7 @@
 
 The conversation is kept here as Responses-API input items (the gateway stores nothing). Each turn the model
 either calls `run_python` (one or more times) or answers in text; a text answer gets a nudge to keep acting,
-up to `nudges` times, since the episode only ends when the benchmark judges it or its step budget runs out.
+up to `nudges` times, since the episode only ends when the benchmark ends it.
 Images the code asked for with `robo.show` follow the cell's output as a user message. Once more than
 `keep_images + drop_batch` image messages hold pixels, all but the latest `keep_images` are reduced to a note at
 once: the gateway caches the conversation's unchanged prefix, so history is rewritten only every `drop_batch`
@@ -12,7 +12,7 @@ A cell that computes for `cell_compute_s` without moving the device is stopped a
 device does not count): cells have no other limit, and a search that does not end held an episode until its
 runner gave up (v4.3.1-s0: finite cells of up to 42 minutes, and five units cut off after 45 minutes without a step).
 
-The episode ends when the benchmark ends it (its step budget, or success), after `budget_s` of wall time, or
+The episode ends when the benchmark ends it, after `budget_s` of wall time, or
 after `max_turns` turns when set. A turn cap alone ended v4.0-ab episodes with hundreds of steps unused.
 
 A request the gateway refuses outright (HTTP 400 "Upstream rejected the request") was retried unchanged in v4.0-full
@@ -50,6 +50,7 @@ RUN_PYTHON = {
 NUDGE = ("The episode is still running. Keep working toward the task with run_python: check the scene, act, and "
          "check again. The benchmark ends the episode itself once the task is done.")
 IMAGE_DROPPED = "[an earlier image, no longer attached]"
+NO_OUTPUT = "(no output)"
 OUTPUT_CUT = " [... cut short to keep the request small]"
 SHRINK_LEVELS = 3
 CELL_STOPPED = ("stopped: this cell computed for {seconds:.0f} s without moving the device (a loop that does not end, or a "
@@ -160,8 +161,7 @@ class CodeAgent:
             try:
                 result = self._run_cell(code)
             except EpisodeOver:
-                # The episode ended inside this cell (its budget, or the task was done): keep the cell in the trace.
-                # v4.3-conf: the pour that ran out of budget was missing from every trace, so it looked uncalled.
+                # The benchmark ended the episode inside this cell: keep the cell in the trace.
                 self.trace({"turn": turn, "cell": self.cells, "code": code, "output": self.sandbox._trim()[-4000:],
                             "error": None, "ended": "episode_over", "steps": self.robo.driver.steps - before,
                             "seconds": round(time.monotonic() - started, 2), "shown": []})
@@ -170,8 +170,8 @@ class CodeAgent:
         else:
             output, error = "", "run_python needs {\"code\": \"...\"}"
         steps = self.robo.driver.steps - before
-        text = output + (f"\nError:\n{error}" if error else "") + f"\n[{self._footer(steps)}]"
-        self.items.append({"type": "function_call_output", "call_id": call.get("call_id"), "output": text.strip()})
+        text = output + (f"\nError:\n{error}" if error else "")  # no step count: the trace record keeps it
+        self.items.append({"type": "function_call_output", "call_id": call.get("call_id"), "output": text.strip() or NO_OUTPUT})
         if self.robo.shown:
             self._drop_old_images()
             parts = [text_part(f"Images from cell {self.cells}:")]
@@ -207,17 +207,6 @@ class CodeAgent:
         except CellTimeout:
             LOGGER.warning("cell %d stopped after %.0f s of computing without a device step", self.cells, limit)
             return CellResult(self.sandbox._trim(), CELL_STOPPED.format(seconds=limit))
-
-    def _footer(self, steps: int) -> str:
-        try:
-            budget = self.robo.steps()
-        except EpisodeOver:
-            if self.robo.finished:  # after give_up the device may have closed the episode already: the cell still counts
-                return f"{steps} steps"
-            raise
-        except Exception:  # noqa: BLE001 - the footer is a courtesy
-            return f"{steps} steps"
-        return f"{steps} steps in this cell; {budget['taken']} of {budget['limit']} taken"
 
     def _drop_old_images(self) -> None:
         """Before an image message is added: once `keep_images + drop_batch` messages hold pixels, keep them only

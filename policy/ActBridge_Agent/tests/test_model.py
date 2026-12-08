@@ -56,7 +56,7 @@ def test_after_giving_up_the_arms_hold_until_the_episode_ends(monkeypatch, tmp_p
     monkeypatch.delenv("EVAL_ENV_TYPE", raising=False)
     monkeypatch.setattr(agent_code, "HttpGatewayClient", GiveUpModel)
     model = _model(monkeypatch, tmp_path)
-    device = JointDevice(step_lim=4)
+    device = JointDevice()
     model.reset()
     played = 0
     for _ in range(200):

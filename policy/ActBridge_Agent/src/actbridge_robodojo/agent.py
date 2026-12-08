@@ -45,8 +45,7 @@ BENCHMARK_RULES = """# How an episode runs
 - The official task description below the instruction says what must be done and in what state to finish. Follow
   it exactly, including the final state it asks for (for most tasks: both grippers fully open and both arms back
   at their start poses, `robo.home("both")`).
-- The episode ends by itself when the benchmark finds the task done, or when its step budget runs out. You never
-  declare success.
+- The benchmark ends the episode itself. You never declare success.
 """
 
 
@@ -129,7 +128,7 @@ def parser() -> argparse.ArgumentParser:
     result.add_argument("--trace-dir", type=Path, default=Path("comparison_results"))
     result.add_argument("--effort", choices=("low", "medium", "high"), default="medium")
     result.add_argument("--max-turns", type=int, default=AgentConfig.max_turns,
-                        help="model turns per episode before it ends (default: none; the step budget ends it)")
+                        help="model turns per episode before it ends (default: none; the benchmark ends the episode)")
     result.add_argument("--budget-s", type=float, default=AgentConfig.budget_s, help="wall time per episode (s)")
     result.add_argument("--detail", action=argparse.BooleanOptionalAction, default=True,
                         help="give the task's official detailed description from the environment (the only "

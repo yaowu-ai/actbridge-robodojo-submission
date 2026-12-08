@@ -36,15 +36,6 @@ def jsonable(value: Any, digits: int = 4) -> Any:
     return value
 
 
-def step_limit(raw: dict[str, Any]) -> int | None:
-    """The episode's step limit as the deploy adapter tags it onto each observation, if it does. The steps taken
-    are counted on the policy side (`Driver.steps`): nothing else is read from the environment object."""
-    try:
-        return int(raw["step_lim"])
-    except (KeyError, TypeError, ValueError):
-        return None
-
-
 @dataclass
 class Driven:
     result: PrimitiveResult
@@ -56,7 +47,7 @@ class Driver:
     def __init__(self, card: DeviceCard, bridge: StepBridge, log: Callable[..., None] = lambda phase, **d: None):
         self.card, self.bridge, self.log = card, bridge, log
         self.commands: dict[str, float] = {}  # arm -> gripper last commanded this episode
-        self.steps = 0  # steps this driver had the device play (one driver per episode: the episode's step count)
+        self.steps = 0  # steps this driver had the device play: indexes the kept frames and the trace, nothing else
 
     def obs(self) -> RoboDojoObs:
         return RoboDojoObs(self.bridge.observe())
@@ -65,8 +56,9 @@ class Driver:
         return self.commands.get(arm, obs.gripper(arm))
 
     def run(self, primitive: Primitive, card: DeviceCard | None = None) -> Driven:
-        """Run `primitive` to its end (with `card` in place of the device's, for a program that tunes it); it
-        stops early with failure `step_limit` when the episode's budget is spent."""
+        """Run `primitive` to its end (with `card` in place of the device's, for a program that tunes it). The
+        policy does not know the episode's step limit: when the benchmark ends the episode, the bridge raises
+        `EpisodeOver`."""
         card = card or self.card
         phases: list[dict[str, Any]] = []
 
@@ -94,9 +86,6 @@ class Driver:
                 steps += len(actions)
                 self.steps += len(actions)
                 obs = RoboDojoObs(raw)
-                limit = step_limit(raw)
-                if limit is not None and self.steps >= limit:
-                    return Driven(PrimitiveResult(False, "step_limit"), steps, phases)
                 chunk = run.send(obs)
         except StopIteration as stop:
             result = stop.value if isinstance(stop.value, PrimitiveResult) else PrimitiveResult(True)

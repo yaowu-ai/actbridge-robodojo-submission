@@ -65,7 +65,7 @@ def test_driver_runs_a_primitive_in_joint_actions_on_the_device():
     bridge.finish()
 
 
-def test_driver_stops_at_the_step_budget():
+def test_the_driver_stops_when_the_device_ends_the_episode():
     device, bridge = JointDevice(step_lim=3), StepBridge(poll_s=1.0)
     device.start(bridge)
     with pytest.raises(EpisodeOver):
