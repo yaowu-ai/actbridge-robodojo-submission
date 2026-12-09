@@ -13,19 +13,19 @@ gripper:
   fingertip_offset: 0.1576
   open: 1.0
   closed: 0.0
-  miss_threshold: 0.03
-  max_close_checks: 6
+  miss_threshold: 0.0736
+  max_close_checks: 9
 reach:
-  tolerance: 0.015
+  tolerance: 0.01
 contact:
-  table_clearance: 0.005
+  table_clearance: 0.0
 workspace:
   x: [-1.5, 1.5]
   y: [-1.5, 1.5]
   z: [0.55, 1.5]
 manipulation:
-  hop_length: 0.03
-  max_turn_deg: 10.0
+  hop_length: 0.01
+  max_turn_deg: 20.0
 cameras:
   cam_head:
     width: 640
@@ -62,7 +62,7 @@ recovery:
   joint_step: 0.15
   max_travel: 15.0
   tolerance: 0.1
-  settle: 5
+  settle: 0
 table:
   z: 0.765
 kinematics:
@@ -97,19 +97,13 @@ sources:
   arms: 'calibration/derive_device.py: default_root_pos of env_cfg/robot/dual_x5.yml.'
   gripper.fingertip_offset: 'calibration/derive_device.py: joint7''s origin (0.08657 m along the flange''s +x, X5A.urdf)
     plus the far end of the finger mesh link7.STL. robot_config.yml''s gripper_bias is 0.145.'
-  gripper.miss_threshold: Set by hand while the agent was developed in RoboDojo's simulator; not computed from any file
-    and not re-measured since. To be measured in the calibration scene (calibration/PROTOCOL.md).
-  gripper.max_close_checks: Set by hand while the agent was developed in RoboDojo's simulator; not computed from any file
-    and not re-measured since. To be measured in the calibration scene (calibration/PROTOCOL.md).
-  reach.tolerance: Set by hand while the agent was developed in RoboDojo's simulator; not computed from any file and not
-    re-measured since. To be measured in the calibration scene (calibration/PROTOCOL.md).
-  contact.table_clearance: Set by hand while the agent was developed in RoboDojo's simulator; not computed from any file
-    and not re-measured since. To be measured in the calibration scene (calibration/PROTOCOL.md).
+  gripper.miss_threshold: 'calibration/results.yaml (amended rules of calibration/PROTOCOL.md), from calibration/logs/closes.jsonl and grasps_*.jsonl: midway between the largest reading after closing on nothing (0.0, 200 closes) and the smallest after closing on an object the lift then held (0.147, 326 closes).'
+  gripper.max_close_checks: 'calibration/results.yaml (amended rules of calibration/PROTOCOL.md), from calibration/logs/closes.jsonl and grasps_*.jsonl: the 99th percentile of the steps until a close''s reading changes by less than 0.005 per step.'
+  reach.tolerance: 'calibration/results.yaml (amended rules of calibration/PROTOCOL.md), from calibration/logs/moves_*.jsonl: the 99th percentile of the fingertip error one step after the last hop, over the moves at hop 0.01 m and turn 20 degrees that arrived (482; 18 stopped short of their goal), rounded up to 5 mm.'
+  contact.table_clearance: 'calibration/results.yaml (amended rules of calibration/PROTOCOL.md), from calibration/logs/descents.jsonl: descents commanded to 0-10 mm above the table all ended within reach.tolerance (largest error 1.3 mm), so the lowest height is 0.'
   workspace: Wide bounds that only keep a mistyped target from sending the flange far away; set by hand.
-  manipulation.hop_length: Set by hand while the agent was developed in RoboDojo's simulator; not computed from any file
-    and not re-measured since. To be measured in the calibration scene (calibration/PROTOCOL.md).
-  manipulation.max_turn_deg: Set by hand while the agent was developed in RoboDojo's simulator; not computed from any file
-    and not re-measured since. To be measured in the calibration scene (calibration/PROTOCOL.md).
+  manipulation.hop_length: 'calibration/results.yaml (amended rules of calibration/PROTOCOL.md), from calibration/logs/moves_*.jsonl: the largest hop whose 99th-percentile tracking error stays under 0.01 m (0.01 m: 3 mm; 0.02 m: 34 mm).'
+  manipulation.max_turn_deg: 'calibration/results.yaml (amended rules of calibration/PROTOCOL.md), from calibration/logs/moves_*.jsonl: the largest turn limit whose 99th-percentile tracking error stays under 0.01 m at the chosen hop length (all of 5-20 degrees: 3 mm).'
   cameras: 'calibration/derive_device.py: cam_head from env_cfg/camera/camera_config.yml (Gemini_345Lg template); the wrist
     cameras from the URDF''s fixed joints link6 -> camera_base -> camera and robot_config.yml''s camera entry (d435 template).
     fx = width * focal_length / horizontal_aperture, square pixels.'
@@ -122,7 +116,7 @@ sources:
     of our damped least-squares solver, set by hand against the URDF''s forward kinematics.'
   recovery.joint_bound: 'kinematics.joint_limit + recovery.tolerance (3.14 + 0.1): our solver never commands a joint beyond
     joint_limit, so a reading beyond it by more than the home tolerance is not ours.'
-  recovery: 'joint_step, max_travel, tolerance, settle: Set by hand while the agent was developed in RoboDojo''s simulator;
-    not computed from any file and not re-measured since. To be measured in the calibration scene (calibration/PROTOCOL.md).'
+  recovery.settle: 'calibration/results.yaml (amended rules of calibration/PROTOCOL.md), from calibration/logs/home.jsonl: all joints were within recovery.tolerance without any settle step in every one of 200 homings.'
+  recovery: 'joint_step, max_travel, tolerance: set by hand while the agent was developed in RoboDojo''s simulator; not computed from any file. The calibration protocol has no rule for them.'
   perception: 'The mask-measurement settings (device/card.py defaults: sweep, footprint cell, hull share, view agreement,
     colour gap, minimum mask size, zoom) are set by hand; none was fitted to data.'

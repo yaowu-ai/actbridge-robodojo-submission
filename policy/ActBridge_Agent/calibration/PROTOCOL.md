@@ -1,6 +1,6 @@
-# Calibration protocol (not run yet)
+# Calibration protocol (run on 2026-12-09)
 
-Status: the RoboDojo committee was asked on 2026-12-09 whether measuring hand-set motion constants in a self-built scene, without any RoboDojo task, layout, object or score, with primitive shapes and scripted motions, counts as a layout rollout under section 3 of the Agent Track Rules. Its answer: in principle this conforms, subject to its review of the update. The rules below were written before that answer and before any data existed, and have not been changed since.
+Status: the RoboDojo committee was asked on 2026-12-09 whether measuring hand-set motion constants in a self-built scene, without any RoboDojo task, layout, object or score, with primitive shapes and scripted motions, counts as a layout rollout under section 3 of the Agent Track Rules. Its answer: in principle this conforms, subject to its review of the update. The rules below were written before that answer and before any data existed. The scene ran on 2026-12-09 (run `run1`, the scripts as of commit dadea84, 13,140 records in `calibration/logs/`). Three rules gave no usable value as written and were amended after we had seen the data; "Deviations after the run" states each one with both outcomes. Everything above that section is as it stood before the run.
 
 ## Purpose
 
@@ -55,6 +55,36 @@ The tables above leave these open. They were written down with the scripts, befo
 - The camera stand that RoboDojo's evaluation layouts place behind the arms is not in the scene (it comes from a layout file).
 
 One rule cannot do what its row suggests, and is left as written: `reach.tolerance` is the 99th percentile of the error after a move, so by construction about 1% of moves end beyond it, never more than 5%. The extra steps at the goal therefore do not return.
+
+## Deviations after the run (2026-12-09)
+
+These three changes were made after the data existed. Each closes a gap in how a rule was written; none uses a RoboDojo task, layout, object or score, and none was chosen to reach a particular value. `analyze.py` computes both versions and `results.yaml` holds both (`as_written`, `amended`); the device card takes the amended values.
+
+| Rule as written | What happened | Amended rule | As written | Amended |
+| --- | --- | --- | --- | --- |
+| Turn limits are compared at the card's hop length (0.03 m) | The hop rule chose 0.01 m; at 0.03 m every turn limit is over the tracking limit (77-106 mm), so the turn rule had no setting to choose and no pair of settings existed for the tolerance, settling and clearance rules | Turn limits are compared at the hop length the hop rule chose | `max_turn_deg` none; `reach.tolerance`, extra steps and `table_clearance` not computed | 20 degrees (3 mm at each of 5-20 degrees) |
+| `reach.tolerance` is the 99th percentile of the error after every move | Moves are chained, each starting where the one before ended. When one ended in a pose from which the card's IK found no path to the next goals, the following moves did not start (tracking error 0, the arm still). 648 of the 10,000 moves ended that way, 18 of the 500 at the chosen pair, so the 99th percentile measures them (0.32 m) and not the error of a move | Moves still more than 0.01 m from their goal after the 10 extra steps are left out. The errors after 10 steps fall in two groups with nothing between 3.2 mm and 17.8 mm | 0.325 m if the amended turn rule is used; otherwise not computed | 0.01 m (482 moves); no extra steps (0.2% of moves beyond it); `table_clearance` 0 |
+| `miss_threshold` is midway between the largest empty reading and the smallest reading on an object | "Closes on objects" counted every centred grasp, and 34 of the 360 did not grip the object (the 0.01 m high objects of 0.02 m width, mostly): 29 of those read 0.0, like an empty close, so the readings overlap | Only closes whose lift then held the object count as readings on an object | none; the hold-check question not computed | 0.0736 (empty 0.0, smallest held 0.147); the reading is wrong in 0.7% of 1,080 lifts, so no further hold check |
+
+Not amended: the tracking error still counts every move, including those that did not start (their tracking error is 0, which can only lower a percentile; at hop 0.01 m the 99th percentile is 3 mm and at 0.02 m it is 34 mm, and leaving those moves out changes neither side of the limit).
+
+## Results
+
+`calibration/results.yaml`, section `amended`, against the card before the run:
+
+| Constant | Before (set by hand) | Measured |
+| --- | --- | --- |
+| `gripper.miss_threshold` | 0.03 | 0.0736 |
+| `gripper.max_close_checks` | 6 | 9 |
+| `reach.tolerance` | 0.015 m | 0.01 m |
+| `manipulation.hop_length` | 0.03 m | 0.01 m |
+| `manipulation.max_turn_deg` | 10 | 20 |
+| `contact.table_clearance` | 0.005 m | 0 |
+| `recovery.settle` | 5 | 0 |
+
+Behaviours that do not return: extra steps at a move's goal (0.2% of moves end beyond the tolerance); shorter hops while holding (326-330 of 360 objects kept at every hop length, no difference beyond the interval); a hold check beyond the gripper reading (wrong in 0.7% of lifts). The wrist images are therefore not published.
+
+Known limits of the run. The chained moves mean one bad pose removes the moves after it, so fewer than 500 moves stand behind the tolerance. A hop of 0.01 m makes every move take about three times the control steps of the 0.03 m used before; the rule gives that value and it is used. The scene's readings after a close are the commanded gripper value held near the measured finger position, as RoboDojo's observation defines it. The reach study (`calibration/reach_study.py`) has not been written; no reachability helper returns.
 
 ## What is published
 

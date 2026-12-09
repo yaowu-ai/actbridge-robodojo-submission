@@ -164,3 +164,23 @@ def test_the_runner_plays_every_stage_against_a_kinematic_scene(tmp_path):
     assert found["gripper"]["closes_empty"] == 4 and found["gripper"]["closes_on_object"] >= 1
     assert found["contact"]["table_clearance"] == 0.0 and found["recovery"]["settle"] == 0
     assert set(found["carry"]["kept_by_hop"]) and found["hold"]["lifts"] >= 1
+
+
+def test_the_amended_rules_compare_turns_at_the_chosen_hop_and_drop_moves_and_closes_that_never_happened():
+    """PROTOCOL.md, "Deviations after the run": the rules as written stay available and are reported beside these."""
+    def move(hop, turn, tracking, after):
+        return {"kind": "move", "hop": hop, "turn": turn, "tracking": [tracking] * 5, "after": [after] * 11}
+
+    moves = [move(0.01, turn, 0.002, 0.001) for turn in (10.0, 20.0) for _ in range(50)]
+    moves += [move(0.03, turn, 0.05, 0.001) for turn in (10.0, 20.0) for _ in range(50)]
+    moves += [move(0.01, 20.0, 0.0, 0.3)] * 5  # never started: the arm stood still, far from the goal
+    written = analyze.moves(moves, 0.03, 10.0)
+    assert written["hop_length"] == 0.01 and written["max_turn_deg"] is None and "tolerance" not in written
+    amended = analyze.moves(moves, 0.03, 10.0, amended=True)
+    assert amended["max_turn_deg"] == 20.0 and amended["moves_that_arrived"] == 50 and amended["tolerance"] == 0.005
+
+    closes = [{"object": None, "readings": [0.5, 0.0, 0.0]}] * 10
+    closes += [{"object": {}, "held": True, "readings": [0.5, 0.2, 0.2]}] * 10 + [{"object": {}, "held": False, "readings": [0.5, 0.0, 0.0]}]
+    assert analyze.gripper(closes)["miss_threshold"] is None
+    assert analyze.gripper(closes, amended=True)["miss_threshold"] == 0.1
+

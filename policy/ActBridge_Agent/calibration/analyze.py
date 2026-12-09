@@ -12,6 +12,10 @@ Input: every `*.jsonl` under the given directory, one record per trial (written 
 A grasp record is read three ways: its close (centred grasps at the card's hop length) with the closes, its lift
 (every grasp lifted at the card's hop length) for the hold check, its carry (centred grasps) for the hop while holding.
 Each function below is one row of PROTOCOL.md; the constants in capitals are that row's numbers.
+
+The output has two parts. `as_written` applies the rules exactly as they stood before the run. `amended` applies them
+with the three changes of PROTOCOL.md's "Deviations after the run" (`amended=True` below marks each one); the device
+card takes its values from `amended`.
 """
 
 from __future__ import annotations
@@ -31,6 +35,7 @@ CLEARANCE_ROUND = 0.001
 SETTLE_SHARE = 0.05  # moves allowed to end beyond the tolerance without extra steps
 HOLD_WRONG_SHARE = 0.10  # lifts the reading may call wrongly before another hold check is considered
 JOINT_TOLERANCE = 0.1  # recovery.tolerance (rad), the card's value
+STOPPED_SHORT = 0.01  # amended rules: a move still this far from its goal after the extra steps never arrived (m)
 
 
 def load(directory: Path) -> dict[str, list[dict]]:
@@ -55,9 +60,10 @@ def settle_step(readings: list[float]) -> int:
     return len(readings)
 
 
-def gripper(closes: list[dict]) -> dict:
+def gripper(closes: list[dict], amended: bool = False) -> dict:
+    """Amended: only the closes whose lift then held the object count as readings on an object."""
     empty = [c["readings"][-1] for c in closes if c["object"] is None]
-    held = [c["readings"][-1] for c in closes if c["object"] is not None]
+    held = [c["readings"][-1] for c in closes if c["object"] is not None and (c.get("held", True) or not amended)]
     out = {"closes_empty": len(empty), "closes_on_object": len(held), "largest_empty_reading": max(empty),
            "smallest_object_reading": min(held)}
     if min(held) <= max(empty):
@@ -68,27 +74,33 @@ def gripper(closes: list[dict]) -> dict:
     return out
 
 
-def settings(records: list[dict], hop_default: float, turn_default: float) -> dict:
-    """Hop lengths are compared at the card's turn limit and turn limits at the card's hop length."""
+def settings(records: list[dict], hop_default: float, turn_default: float, amended: bool = False) -> dict:
+    """Hop lengths are compared at the card's turn limit and turn limits at the card's hop length. Amended: turn
+    limits are compared at the hop length just chosen."""
     def p99(group: list[dict]) -> float:
         return float(np.percentile(np.concatenate([m["tracking"] for m in group if m["tracking"]] or [[0.0]]), 99))
 
     hops = sorted({m["hop"] for m in records if m["turn"] == turn_default})
-    turns = sorted({m["turn"] for m in records if m["hop"] == hop_default})
     by_hop = {h: p99([m for m in records if m["turn"] == turn_default and m["hop"] == h]) for h in hops}
-    by_turn = {t: p99([m for m in records if m["hop"] == hop_default and m["turn"] == t]) for t in turns}
     ok_hops = [h for h in hops if by_hop[h] < TRACKING_LIMIT]
+    turns_at = max(ok_hops) if amended and ok_hops else hop_default
+    turns = sorted({m["turn"] for m in records if m["hop"] == turns_at})
+    by_turn = {t: p99([m for m in records if m["hop"] == turns_at and m["turn"] == t]) for t in turns}
     ok_turns = [t for t in turns if by_turn[t] < TRACKING_LIMIT]
     return {"tracking_p99_by_hop": {float(h): round(v, 5) for h, v in by_hop.items()},
             "tracking_p99_by_turn": {float(t): round(v, 5) for t, v in by_turn.items()},
             "hop_length": max(ok_hops) if ok_hops else None, "max_turn_deg": max(ok_turns) if ok_turns else None}
 
 
-def moves(records: list[dict], hop_default: float, turn_default: float) -> dict:
-    out = settings(records, hop_default, turn_default)
+def moves(records: list[dict], hop_default: float, turn_default: float, amended: bool = False) -> dict:
+    """Amended: moves that stopped short of their goal are left out of the tolerance and the settling question."""
+    out = settings(records, hop_default, turn_default, amended)
     # The tolerance and the settling question are read from the moves made at the pair of settings chosen above.
     chosen = [m for m in records if m["hop"] == out["hop_length"] and m["turn"] == out["max_turn_deg"]]
     out["moves_at_chosen_settings"] = len(chosen)
+    if amended:
+        chosen = [m for m in chosen if m["after"][-1] <= STOPPED_SHORT]
+        out["moves_that_arrived"] = len(chosen)
     if not chosen:
         return out
     first = np.array([m["after"][0] for m in chosen])
@@ -149,16 +161,19 @@ def hold(records: list[dict], miss_threshold: float | None) -> dict:
     return {"lifts": len(records), "reading_wrong_share": round(share, 4), "another_hold_check": share > HOLD_WRONG_SHARE}
 
 
-def analyze(records: dict[str, list[dict]], hop_default: float = 0.03, turn_default: float = 10.0) -> dict:
+def analyze(records: dict[str, list[dict]], hop_default: float = 0.03, turn_default: float = 10.0,
+            amended: bool = False) -> dict:
+    """`hop_default` and `turn_default` are the card's values when the scene ran."""
     grasps = records.get("grasp", [])
-    closes = records.get("close", []) + [{"object": g["object"], **g["close"]} for g in grasps if g.get("close")]
+    closes = records.get("close", []) + [{"object": g["object"], "held": bool(g["held"]), **g["close"]}
+                                         for g in grasps if g.get("close")]
     carries = [g for g in grasps if g["variant"] == "centre" and g.get("kept") is not None]
     lifts = [g for g in grasps if g["hop"] == hop_default]
     out: dict = {}
     if any(c["object"] is None for c in closes) and any(c["object"] is not None for c in closes):
-        out["gripper"] = gripper(closes)
+        out["gripper"] = gripper(closes, amended)
     if "move" in records:
-        out["moves"] = moves(records["move"], hop_default, turn_default)
+        out["moves"] = moves(records["move"], hop_default, turn_default, amended)
     tolerance = out.get("moves", {}).get("tolerance")
     if "descent" in records and tolerance is not None:
         out["contact"] = clearance(records["descent"], tolerance)
@@ -174,4 +189,5 @@ def analyze(records: dict[str, list[dict]], hop_default: float = 0.03, turn_defa
 
 
 if __name__ == "__main__":
-    print(yaml.safe_dump(analyze(load(Path(sys.argv[1]))), sort_keys=False))
+    logs = load(Path(sys.argv[1]))
+    print(yaml.safe_dump({"as_written": analyze(logs), "amended": analyze(logs, amended=True)}, sort_keys=False))

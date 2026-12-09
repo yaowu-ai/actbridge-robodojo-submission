@@ -2,7 +2,7 @@
 
 **A task-agnostic code-as-action agent for bimanual manipulation, submitted to the RoboDojo Agent track.**
 
-Yaowu Tech · DeepSense &nbsp;|&nbsp; v1.2 &nbsp;|&nbsp; Apache-2.0 &nbsp;|&nbsp;
+Yaowu Tech · DeepSense &nbsp;|&nbsp; v1.3 &nbsp;|&nbsp; Apache-2.0 &nbsp;|&nbsp;
 [Paper (PDF)](paper/actbridge_agent.pdf) &nbsp;|&nbsp;
 [Open logs](https://github.com/yaowu-ai/actbridge-robodojo-submission/releases/tag/v1.0) &nbsp;|&nbsp;
 [Review notes](policy/ActBridge_Agent/docs/agent_submission.md) &nbsp;|&nbsp;
@@ -22,7 +22,8 @@ per-task notes, programs or examples, no memory across episodes, and no training
 > **This result is v1.0's, not the current code's.** After the committee's code review of 8 December 2026, v1.1
 > removed the episode's step limit and v1.2 removed every skill, constant and piece of advice that had been developed
 > from rollouts on RoboDojo's layouts
-> ([review notes, 7.7 and 7.8](policy/ActBridge_Agent/docs/agent_submission.md)). v1.2's full self-test has not
+> ([review notes, 7.7 to 7.9](policy/ActBridge_Agent/docs/agent_submission.md)); v1.3 measured the remaining hand-set
+> motion constants in a calibration scene without RoboDojo layouts or objects. v1.3's full self-test has not
 > been run yet and its score is unknown. The paper and the open logs describe v1.0.
 
 Self-evaluation of v1.0, scored by RoboDojo's own `summarize`: seed 0, the 34 scored tasks
@@ -154,7 +155,7 @@ the committee's earlier answers allowed. After the rules of 14 November, version
 tasks (`pour`, `slide`, `insert` and others). What remained in v1.0 was developed and measured in comparisons
 pooled over many tasks on the public layouts of seeds 0 and 1. v1.0 is internal version 4.3.2 packaged for XPolicyLab.
 The committee's code review of 8 December found two things that do not conform: the agent read the episode's step
-limit, and pooled rollouts on the layouts had been used to tune it. v1.1 removed the first and v1.2 the second. The
+limit, and pooled rollouts on the layouts had been used to tune it. v1.1 removed the first and v1.2 the second; v1.3 measured the hand-set motion constants in our own scene. The
 [review notes](policy/ActBridge_Agent/docs/agent_submission.md) state all of this in detail.
 
 ## Paper

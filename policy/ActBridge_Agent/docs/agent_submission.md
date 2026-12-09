@@ -1,6 +1,6 @@
 # ActBridge_Agent v1.2: notes for the Agent Track review
 
-v1.0 was our first public release (internal version 4.3.2). After the committee's code review of 2026-12-08, v1.1 removed the episode's step limit from everything the agent reads or decides on (section 7.7), and v1.2 removed what had been developed from rollouts on RoboDojo's layouts (section 7.8). The internal version numbers below (2.0–4.3.2) refer to our own development history.
+v1.0 was our first public release (internal version 4.3.2). After the committee's code review of 2026-12-08, v1.1 removed the episode's step limit from everything the agent reads or decides on (section 7.7), v1.2 removed what had been developed from rollouts on RoboDojo's layouts (section 7.8), and v1.3 replaced the hand-set motion constants by values measured in our own calibration scene (section 7.9). The internal version numbers below (2.0–4.3.2) refer to our own development history.
 
 This file shows what the RoboDojo Agent Track Rules (published 2026-11-14) ask a submission to make reviewable:
 - the fixed harness, its tools, memory and context assembly;
@@ -114,7 +114,7 @@ The versions are summarised in `docs/development_log.md`.
 - Cameras: the head camera from the camera configuration; the wrist cameras from the URDF's fixed joints and the robot configuration. Up to v1.1 the wrist mounts were fitted from traced runs. The computed mounts agree with the fitted ones to 0.001 mm.
 - Kinematics: the URDF's joints, as before; the joint limit is joint6's own (3.14 rad).
 
-The card's `sources` section says where each value comes from. Some constants are still set by hand and were set while we developed in RoboDojo's simulator: the reading above which a closed gripper counts as holding (0.03), the steps a gripper command is held (6), the hop length and turn per control step (0.03 m, 10 degrees), the reached tolerance (0.015 m), the table clearance (0.005 m), the joint-home settings and the IK solver's settings. They are identical for every task. We have not re-derived them; `calibration/PROTOCOL.md` proposes to measure them in a scene that contains no RoboDojo layout or object.
+The card's `sources` section says where each value comes from. Some constants are still set by hand and were set while we developed in RoboDojo's simulator: the reading above which a closed gripper counts as holding (0.03), the steps a gripper command is held (6), the hop length and turn per control step (0.03 m, 10 degrees), the reached tolerance (0.015 m), the table clearance (0.005 m), the joint-home settings and the IK solver's settings. They are identical for every task. Those were v1.2's values. v1.3 measures them in a scene that contains no RoboDojo layout or object (7.9), except the joint-home step, travel and tolerance and the IK solver's settings, which stay set by hand.
 
 **7.4 Model and effort.** v1.2 runs `gpt-6.2-sol` at reasoning effort `high`. The effort is the setting the team designates for its submission. The model was chosen, up to v1.1, after a comparison on the public layouts: `gpt-6.2-sol` over `gpt-6.1-sol` from 8 units on seed 0 (+8.4 ± 17.7 points per unit, 2 SE). It is unchanged in v1.2; we cannot show that this choice is independent of that comparison, and leave it to the committee to rule on.
 
@@ -188,3 +188,18 @@ What v1.2 cannot undo, and asks the committee to rule on:
 - **The planning model** (7.4).
 
 We do not know v1.2's score. The self-test of 7.6 (63.29) was obtained with v1.0's code, and does not describe v1.2. One check that the package runs was made on 2026-12-09 (fresh XPolicyLab, RoboDojo a2bf7a7, seed 0): the `EVAL_ENV_TYPE=debug` loop, 10 of 10 episodes, and two tasks in the simulator, stack_blocks and swap_blocks, 2 episodes each, all four successful. Nothing in v1.2 was changed after it. Four episodes say nothing about the score. The committee recommends re-running the full summary once the version is frozen; we will, and its results will not be used to change the version.
+
+**7.9 v1.3: the hand-set motion constants are measured in our own scene (2026-12-09).** We asked the committee whether measuring them in a self-built scene counts as a layout rollout; it answered that in principle this conforms, subject to its review. The scene (`calibration/scene.py`) is the workcell alone, the two arms, the table and the cameras from RoboDojo's robot, camera and scene configuration, with 36 primitive shapes (cuboids and cylinders in a fixed grid of sizes and friction) and scripted motions. It loads no RoboDojo task, layout file, task asset or checker, and no language model takes part. The rules that turn records into values were written in `calibration/PROTOCOL.md` before the scene ran.
+
+| Constant | v1.2 (set by hand) | v1.3 (measured) |
+| --- | --- | --- |
+| Reading above which a closed gripper counts as holding | 0.03 | 0.0736 |
+| Steps a gripper command is held | 6 | 9 |
+| Hop length, turn per control step | 0.03 m, 10 degrees | 0.01 m, 20 degrees |
+| Reached tolerance | 0.015 m | 0.01 m |
+| Table clearance | 0.005 m | 0 |
+| Settle steps at home | 5 | 0 |
+
+Three of the rules gave no usable value as written, and we amended them after seeing the data: turn limits are compared at the hop length chosen, not at the card's earlier one; moves that never started because the move before them ended in a pose without a path are left out of the tolerance; and only closes that actually gripped the object count as readings on an object. `PROTOCOL.md`, "Deviations after the run", gives each rule as written, why it failed and both outcomes, and `calibration/results.yaml` holds both computations. We ask the committee to look at these three in particular. By the protocol's rules none of the removed behaviours (extra steps at a goal, shorter hops while holding, a hold check beyond the reading) returns.
+
+All 13,140 records are in `calibration/logs/`. v1.3 has not been run on any RoboDojo layout: the package check above was made with v1.2, and v1.3 differs from it only in these card values. With v1.3 we ran the `EVAL_ENV_TYPE=debug` loop alone (2026-12-09, 10 of 10 episodes finished), which loads no layout and gives no score. Its score is unknown.

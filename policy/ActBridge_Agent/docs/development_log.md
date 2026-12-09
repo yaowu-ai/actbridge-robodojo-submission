@@ -1,6 +1,6 @@
 # ActBridge_Agent: development log
 
-v1.0, the first public release, is internal version 4.3.2; v1.1 is v1.0 without the step limit; v1.2 is v1.1 without what was developed from rollouts on RoboDojo's layouts. The table lists internal versions.
+v1.0, the first public release, is internal version 4.3.2; v1.1 is v1.0 without the step limit; v1.2 is v1.1 without what was developed from rollouts on RoboDojo's layouts; v1.3 is v1.2 with the hand-set motion constants measured in our own calibration scene. The table lists internal versions.
 
 All runs were local self-tests on RoboDojo's public evaluation layouts: seeds 0 and 1 for development, seed 2 held
 out. They ran on RunPod RTX GPUs and were scored by RoboDojo's own client and `summarize`.
@@ -16,7 +16,8 @@ out. They ran on RunPod RTX GPUs and were scored by RoboDojo's own client and `s
 | 4.3.2 | 11-21 | 600 s limit on a cell's own computing time; the record of a given-up episode fixed | no |
 | **v1.0** (public) | 12-05 | 4.3.2 packaged as this XPolicyLab adapter (below) | no |
 | **v1.1** (public) | 12-08 | v1.0 without the episode's step limit, after the committee's code review (below) | no |
-| **v1.2** (public) | 12-08 | v1.1 without the skills, constants and advice developed from layout rollouts (below) | no |
+| **v1.2** | 12-08 | v1.1 without the skills, constants and advice developed from layout rollouts (below) | no |
+| **v1.3** | 12-09 | v1.2 with the card's hand-set motion constants measured in a calibration scene without RoboDojo layouts or objects (below) | no |
 
 ## Submitted self-test (2026-11-23)
 
@@ -69,3 +70,11 @@ The committee found that hold-check thresholds, the low grip and carry hops, `pa
 5. `calibration/PROTOCOL.md` proposes how the constants still set by hand would be measured in a scene without RoboDojo layouts or objects. It has not been run.
 
 Tests: 94 CPU tests. Nothing in v1.2 was chosen from rollout results. Its score is unknown; the submitted self-test (63.29) does not describe it. One check that the package runs was made on 2026-12-09 (fresh XPolicyLab, RoboDojo a2bf7a7, seed 0): the `EVAL_ENV_TYPE=debug` loop, 10 of 10 episodes, and two tasks in the simulator, stack_blocks and swap_blocks, 2 episodes each, all four successful. Nothing in v1.2 was changed after it. Four episodes say nothing about the score. The committee recommends re-running the full summary once the version is frozen; we will, and its results will not be used to change the version.
+
+## v1.2 → v1.3 (calibration scene, 2026-12-09)
+
+The committee answered that measuring hand-set constants in a self-built scene conforms in principle, subject to its review. `calibration/scene.py` builds the workcell alone with 36 primitive shapes; `calibration/run.py` drives scripted moves, closes, grasps, descents and homings through the package's own driver; `calibration/analyze.py` applies the rules of `calibration/PROTOCOL.md`, written before the run. Run `run1`: 10,000 moves (500 at each of 20 hop and turn settings), 200 empty closes, 2,520 grasps, 220 descents, 200 homings, on three RTX 4090 pods.
+
+Card values changed: hold reading 0.03 → 0.0736, gripper steps 6 → 9, hop 0.03 → 0.01 m, turn 10 → 20 degrees, tolerance 0.015 → 0.01 m, table clearance 0.005 → 0, home settle 5 → 0. No removed behaviour returns. Three rules were amended after the data was seen, because as written they gave no usable value; `PROTOCOL.md` lists them with both outcomes, and `results.yaml` holds both.
+
+Tests: 101 CPU tests. v1.3 has not been run on a RoboDojo layout, and nothing in it was chosen from one; the `EVAL_ENV_TYPE=debug` loop, which loads no layout, finished 10 of 10 episodes with it (2026-12-09). The full summary will be run once on the frozen version and nothing will be changed from it.

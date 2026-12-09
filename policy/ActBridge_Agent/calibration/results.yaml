@@ -1,0 +1,116 @@
+as_written:
+  gripper:
+    closes_empty: 200
+    closes_on_object: 360
+    largest_empty_reading: 0.0
+    smallest_object_reading: 0.0
+    miss_threshold: null
+    max_close_checks: 9
+  moves:
+    tracking_p99_by_hop:
+      0.01: 0.00296
+      0.02: 0.03399
+      0.03: 0.0976
+      0.04: 0.14093
+      0.05: 0.18283
+    tracking_p99_by_turn:
+      5.0: 0.07679
+      10.0: 0.0976
+      15.0: 0.10548
+      20.0: 0.10576
+    hop_length: 0.01
+    max_turn_deg: null
+    moves_at_chosen_settings: 0
+  recovery:
+    trials: 200
+    settle: 0
+  carry:
+    kept_by_hop:
+      0.01: 329 of 360
+      0.02: 330 of 360
+      0.03: 326 of 360
+      0.04: 330 of 360
+      0.05: 327 of 360
+    hops_differ: false
+    hold_hop_length: null
+  hold:
+    lifts: 1080
+    reading_wrong_share: null
+    another_hold_check: null
+    by_variant:
+      centre: 326 held of 360
+      edge: 215 held of 360
+      top: 299 held of 360
+amended:
+  gripper:
+    closes_empty: 200
+    closes_on_object: 326
+    largest_empty_reading: 0.0
+    smallest_object_reading: 0.14713448887621913
+    miss_threshold: 0.0736
+    max_close_checks: 9
+  moves:
+    tracking_p99_by_hop:
+      0.01: 0.00296
+      0.02: 0.03399
+      0.03: 0.0976
+      0.04: 0.14093
+      0.05: 0.18283
+    tracking_p99_by_turn:
+      5.0: 0.00259
+      10.0: 0.00296
+      15.0: 0.00296
+      20.0: 0.00295
+    hop_length: 0.01
+    max_turn_deg: 20.0
+    moves_at_chosen_settings: 500
+    moves_that_arrived: 482
+    tolerance: 0.01
+    share_beyond_tolerance_by_extra_steps:
+    - 0.0021
+    - 0.0021
+    - 0.0021
+    - 0.0021
+    - 0.0021
+    - 0.0
+    - 0.0
+    - 0.0
+    - 0.0
+    - 0.0
+    - 0.0
+    move_settle_max: 0
+  contact:
+    reached_by_clearance:
+      0.0: true
+      0.001: true
+      0.002: true
+      0.003: true
+      0.004: true
+      0.005: true
+      0.006: true
+      0.007: true
+      0.008: true
+      0.009: true
+      0.01: true
+    table_clearance: 0.0
+  recovery:
+    trials: 200
+    settle: 0
+  carry:
+    kept_by_hop:
+      0.01: 329 of 360
+      0.02: 330 of 360
+      0.03: 326 of 360
+      0.04: 330 of 360
+      0.05: 327 of 360
+    hops_differ: false
+    hold_hop_length: null
+  hold:
+    lifts: 1080
+    reading_wrong_share: 0.0074
+    another_hold_check: false
+    by_variant:
+      centre: 326 held of 360
+      edge: 215 held of 360
+      top: 299 held of 360
+
