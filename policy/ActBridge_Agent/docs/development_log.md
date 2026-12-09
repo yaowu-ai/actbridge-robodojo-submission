@@ -1,6 +1,6 @@
 # ActBridge_Agent: development log
 
-v1.0, the first public release, is internal version 4.3.2; v1.1 is v1.0 without the step limit. The table lists internal versions.
+v1.0, the first public release, is internal version 4.3.2; v1.1 is v1.0 without the step limit; v1.2 is v1.1 without what was developed from rollouts on RoboDojo's layouts. The table lists internal versions.
 
 All runs were local self-tests on RoboDojo's public evaluation layouts: seeds 0 and 1 for development, seed 2 held
 out. They ran on RunPod RTX GPUs and were scored by RoboDojo's own client and `summarize`.
@@ -16,6 +16,7 @@ out. They ran on RunPod RTX GPUs and were scored by RoboDojo's own client and `s
 | 4.3.2 | 11-21 | 600 s limit on a cell's own computing time; the record of a given-up episode fixed | no |
 | **v1.0** (public) | 12-05 | 4.3.2 packaged as this XPolicyLab adapter (below) | no |
 | **v1.1** (public) | 12-08 | v1.0 without the episode's step limit, after the committee's code review (below) | no |
+| **v1.2** (public) | 12-08 | v1.1 without the skills, constants and advice developed from layout rollouts (below) | no |
 
 ## Submitted self-test (2026-11-23)
 
@@ -25,9 +26,10 @@ out. They ran on RunPod RTX GPUs and were scored by RoboDojo's own client and `s
 - **Code:** 4.3.1 for every unit except the last 34 of play_Xylophone's 50 episodes, which ran on 4.3.2-dev after that interrupted unit was resumed.
 - **Interruptions:** units interrupted by infrastructure were resumed from RoboDojo's per-episode manifest; none was rerun for its score.
 
-## Choices made from local comparisons
+## Choices made from local comparisons (up to v1.1)
 
-- **Reasoning effort.** `high` over `medium`: +11.3 ± 8.3 points per unit (2 SE) over 24 paired units.
+v1.2 keeps the model (`docs/agent_submission.md`, 7.4). Reasoning effort `high` is the team's designated setting.
+
 - **Planning model.** `gpt-6.2-sol` over `gpt-6.1-sol`: +8.4 ± 17.7 points per unit over 8 units (seed 0, 4 episodes each, 2 SE). `claude-opus-5-5` (−10.1 ± 26.6) and `claude-sonnet-5-5` (−27.4 ± 17.5) were also tried.
 
 ## Internal 4.3.2 → v1.0 (packaging only)
@@ -55,3 +57,15 @@ The committee's code review found that v1.0 reasons and gates on `step_lim` and 
 5. The motion driver no longer stops a move at the limit; RoboDojo ends the episode.
 
 Tests: 113 CPU tests. No simulator episode has been run with v1.1, and nothing in it was chosen from rollout results. The submitted self-test (`v4.3.1-s0`, 63.29) ran with the step limit visible to the model.
+
+## v1.1 → v1.2 (committee review, 2026-12-08)
+
+The committee found that hold-check thresholds, the low grip and carry hops, `park`'s fallback spots, wrist-yaw hints and `knowledge.md` had been adjusted from runs and failures on RoboDojo's tasks. The rules exclude feedback from layout rollouts for tuning parameters and for improving prompts, tools and skills, pooled over tasks or not. v1.2 removes everything of that kind, not only the items named. `docs/agent_submission.md`, section 7.8, lists each item; `docs/removed_in_v1.2.md` keeps the v1.1 card's `lessons`.
+
+1. `robo`: the wrist-camera hold check, the shorter carry hops, move settling, `park`, `reach_options`, `plan_grip`, `turn_held`, the wrist adjusted by `move_to`, and the notes and hints attached to replies and refusals are removed. `give_up()` gives up without asking again. `wait` keeps a frame after every step.
+2. `knowledge.md` describes frames, units and what each call does; the "Working well" section and all advice are removed. The episode rules no longer say what most tasks ask for.
+3. Device card: fingertip length, table height, camera intrinsics and mounts, and the joint limit are computed from RoboDojo's URDF, finger mesh and configuration files by `calibration/derive_device.py`. `lessons` is replaced by `sources`. The older grasp primitives and their constants are deleted.
+4. Model and reasoning effort are unchanged (`gpt-6.2-sol`, `high`); section 7.4 of the review notes.
+5. `calibration/PROTOCOL.md` proposes how the constants still set by hand would be measured in a scene without RoboDojo layouts or objects. It has not been run.
+
+Tests: 94 CPU tests. Nothing in v1.2 was chosen from rollout results. Its score is unknown; the submitted self-test (63.29) does not describe it. One check that the package runs was made on 2026-12-09 (fresh XPolicyLab, RoboDojo a2bf7a7, seed 0): the `EVAL_ENV_TYPE=debug` loop, 10 of 10 episodes, and two tasks in the simulator, stack_blocks and swap_blocks, 2 episodes each, all four successful. Nothing in v1.2 was changed after it. Four episodes say nothing about the score. The committee recommends re-running the full summary once the version is frozen; we will, and its results will not be used to change the version.

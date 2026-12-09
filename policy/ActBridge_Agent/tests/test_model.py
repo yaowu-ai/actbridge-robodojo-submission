@@ -27,7 +27,7 @@ class GiveUpModel:
 
     def respond(self, items, tools, effort="medium", max_output_tokens=8192, instructions=None):
         self.turns += 1
-        code = "robo.wait(3)" if self.turns == 1 else "robo.give_up(sure=True)"
+        code = "robo.wait(3)" if self.turns == 1 else "robo.give_up()"
         return {"output": [{"type": "function_call", "call_id": str(self.turns), "name": "run_python",
                             "arguments": json.dumps({"code": code})}], "usage": {"input_tokens": 1}}
 

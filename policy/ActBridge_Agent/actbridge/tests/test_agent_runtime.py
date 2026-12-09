@@ -77,7 +77,7 @@ def test_the_policy_runs_an_episode_until_the_agent_ends_it():
 
     def factory(bridge, first):
         robo = Robo(CARD, bridge)
-        return CodeAgent(ScriptedModel(["robo.wait(3)", "robo.give_up(sure=True)"]), robo, "", [], AgentConfig())
+        return CodeAgent(ScriptedModel(["robo.wait(3)", "robo.give_up()"]), robo, "", [], AgentConfig())
 
     policy = CodeAgentPolicy(factory, poll_s=1.0, on_end=summaries.append)
     policy.reset()

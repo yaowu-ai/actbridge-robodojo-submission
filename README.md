@@ -2,7 +2,7 @@
 
 **A task-agnostic code-as-action agent for bimanual manipulation, submitted to the RoboDojo Agent track.**
 
-Yaowu Tech · DeepSense &nbsp;|&nbsp; v1.0 &nbsp;|&nbsp; Apache-2.0 &nbsp;|&nbsp;
+Yaowu Tech · DeepSense &nbsp;|&nbsp; v1.2 &nbsp;|&nbsp; Apache-2.0 &nbsp;|&nbsp;
 [Paper (PDF)](paper/actbridge_agent.pdf) &nbsp;|&nbsp;
 [Open logs](https://github.com/yaowu-ai/actbridge-robodojo-submission/releases/tag/v1.0) &nbsp;|&nbsp;
 [Review notes](policy/ActBridge_Agent/docs/agent_submission.md) &nbsp;|&nbsp;
@@ -19,7 +19,13 @@ per-task notes, programs or examples, no memory across episodes, and no training
 
 ## Result
 
-Self-evaluation of the submitted configuration, scored by RoboDojo's own `summarize`: seed 0, the 34 scored tasks
+> **This result is v1.0's, not the current code's.** After the committee's code review of 8 December 2026, v1.1
+> removed the episode's step limit and v1.2 removed every skill, constant and piece of advice that had been developed
+> from rollouts on RoboDojo's layouts
+> ([review notes, 7.7 and 7.8](policy/ActBridge_Agent/docs/agent_submission.md)). v1.2's full self-test has not
+> been run yet and its score is unknown. The paper and the open logs describe v1.0.
+
+Self-evaluation of v1.0, scored by RoboDojo's own `summarize`: seed 0, the 34 scored tasks
 (46 configurations) at their native 50 episodes per task, 1,700 episodes, `gpt-6.2-sol` at reasoning effort `high`.
 
 | | Generalization | Precision | Long-Horizon | Memory | **Agent-board score** |
@@ -66,15 +72,14 @@ The figure at the top shows the parts; a process-level diagram is in the
   come back. A cell can hold a whole sub-task whose branches check each motion's reply.
 - **Thinking costs no steps.** While the model thinks, the policy answers `{"wait": true}` and the client asks
   again without stepping the simulation.
-- **`robo`**, about twenty calls:
+- **`robo`**, about fifteen calls (v1.2):
 
   | Group | Calls |
   | --- | --- |
   | Reading | `task`, `state`, `show`, `image`, `history`, `camera_info` |
   | Geometry | `project`, `back_project`, `triangulate` |
   | Perception | `segment`, `locate` (SAM 3 masks; size and position from the visual hull of two or more views) |
-  | Motion | `move_to`, `turn_held`, `set_gripper`, `home`, `park`, `wait` |
-  | Planning | `can_reach`, `reach_options`, `plan_grip` |
+  | Motion | `move_to`, `can_reach`, `set_gripper`, `home`, `wait` |
   | Other | `help`, `give_up` |
 
 - **Motion is checked before it runs.** Every move is solved in joint space along its path first, so an
@@ -146,9 +151,10 @@ Identifiers of our model gateway are redacted in the logs; nothing else is edite
 Earlier internal versions (2.0 to 4.2, October and early November 2026) used per-task notes and programs, which
 the committee's earlier answers allowed. After the rules of 14 November, version 4.3 removed them, and version
 4.3.1 also withdrew every general-looking skill that had first been built while working on one or two evaluation
-tasks (`pour`, `slide`, `insert` and others). What remains was developed and measured in comparisons pooled over
-many tasks on the public layouts of seeds 0 and 1. v1.0 is internal version 4.3.2 packaged for XPolicyLab; v1.1 is v1.0
-with the episode's step limit removed from what the agent reads and decides on, after the committee's code review. The
+tasks (`pour`, `slide`, `insert` and others). What remained in v1.0 was developed and measured in comparisons
+pooled over many tasks on the public layouts of seeds 0 and 1. v1.0 is internal version 4.3.2 packaged for XPolicyLab.
+The committee's code review of 8 December found two things that do not conform: the agent read the episode's step
+limit, and pooled rollouts on the layouts had been used to tune it. v1.1 removed the first and v1.2 the second. The
 [review notes](policy/ActBridge_Agent/docs/agent_submission.md) state all of this in detail.
 
 ## Paper

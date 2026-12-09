@@ -82,11 +82,7 @@ class Sandbox:
         self.namespace["print"] = self._print
         problems = audit(code)
         if problems:
-            hint = ""
-            if any(problem.startswith("import ") for problem in problems):  # v4.0-ab7: 6 episodes tried PIL / IPython
-                hint = (f" (modules here: {', '.join(sorted(ALLOWED_MODULES))}; images are numpy arrays from "
-                        "robo.image, and robo.show(camera, crop=(row0, col0, row1, col1)) attaches an enlarged part)")
-            return CellResult("", "not allowed here: " + ", ".join(problems) + hint)
+            return CellResult("", "not allowed here: " + ", ".join(problems))
         tree = ast.parse(code, CELL_NAME, "exec")
         tail = tree.body.pop() if tree.body and isinstance(tree.body[-1], ast.Expr) else None
         try:

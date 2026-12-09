@@ -39,12 +39,10 @@ MODELS = ("gpt-6-luna", "gpt-5.6-luna", "gpt-6-sol", "gpt-6-astra", "gpt-6.1-sol
           "gemini-4-argon")
 
 # The same for every task, and nothing the task descriptions do not say themselves: how an episode runs. It holds
-# no judging condition. (PyRUA-Lean's leaderboard entry was marked non-conforming for return-to-origin tolerances
-# and gripper thresholds in its general operating document; RoboDojo Agent Track Rules of 2026-11-14, section 1.)
+# no judging condition and no advice (RoboDojo Agent Track Rules, sections 1 and 3).
 BENCHMARK_RULES = """# How an episode runs
 - The official task description below the instruction says what must be done and in what state to finish. Follow
-  it exactly, including the final state it asks for (for most tasks: both grippers fully open and both arms back
-  at their start poses, `robo.home("both")`).
+  it exactly.
 - The benchmark ends the episode itself. You never declare success.
 """
 

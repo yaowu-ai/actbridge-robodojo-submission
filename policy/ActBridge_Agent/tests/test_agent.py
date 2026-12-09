@@ -39,7 +39,7 @@ class OneCellModel:
     def respond(self, items, tools, effort="medium", max_output_tokens=8192, instructions=None):
         self.turns += 1
         OneCellModel.instructions = instructions
-        code = "robo.wait(3)" if self.turns == 1 else "robo.give_up(sure=True)"
+        code = "robo.wait(3)" if self.turns == 1 else "robo.give_up()"
         return {"output": [{"type": "function_call", "call_id": str(self.turns), "name": "run_python",
                             "arguments": json.dumps({"code": code})}], "usage": {"input_tokens": 1}}
 
@@ -55,7 +55,7 @@ def test_the_factory_builds_an_episode_that_traces_its_cells(tmp_path, monkeypat
     assert "How an episode runs" in OneCellModel.instructions and "robo.move_to" in OneCellModel.instructions
     calls = [json.loads(line) for line in (tmp_path / "gpt_6_1_sol" / "calls.jsonl").read_text().splitlines()]
     cells = [c for c in calls if "cell" in c]
-    assert [c["code"] for c in cells] == ["robo.wait(3)", "robo.give_up(sure=True)"]
+    assert [c["code"] for c in cells] == ["robo.wait(3)", "robo.give_up()"]
     assert all(c["task_name"] == "fasten_screws" and c["version"] for c in cells)
     assert any(c.get("event") == "motion" and c["primitive"] == "hold_still" for c in calls)
     start = json.loads((tmp_path / "gpt_6_1_sol" / "episodes.jsonl").read_text().splitlines()[0])
@@ -169,12 +169,15 @@ def test_only_the_environments_description_depends_on_the_task(tmp_path):
     robo = Robo(CARD, bridge)
     calls = [n for n in dir(robo) if not n.startswith("_") and callable(getattr(robo, n))]
     # The skills withdrawn in 4.3.1 (each came out of work on one or two evaluation tasks) are gone, not hidden.
-    for gone in ("pour", "grip_side", "measure_upright", "outline", "fit_outline", "slide", "touch", "insert", "program"):
+    for gone in ("pour", "grip_side", "measure_upright", "outline", "fit_outline", "slide", "touch", "insert", "program",
+                 # v1.2: what came out of RoboDojo rollouts (committee review, 2026-12-08)
+                 "park", "reach_options", "plan_grip", "turn_held"):
         assert gone not in calls and not hasattr(robo, gone) and f"robo.{gone}" not in text, gone
     # No experience told through one task's objects or scene, and no reference to our runs: the knowledge text and
     # every call's description speak of objects only by shape (thin, long, round, a container, an opening).
     marks = ("button", "coin", "mallet", "tile", "demonstrat", "peg tip", "holder", "basket", "rack", "liquid", "bottle",
-             "vase", "balls", "partial progress", "scores", "probe", "ab7", "-full", "PyRUA", "task notes", "v4.")
+             "vase", "balls", "partial progress", "scores", "probe", "ab7", "-full", "PyRUA", "task notes", "v4.",
+             "working well", "wrist view", "hold_check", "grip low", "most tasks")
     for where, words in (("knowledge", text), *((call, robo.help(call)) for call in calls)):
         assert not any(name in words for name in names), where
         for mark in marks:
@@ -183,3 +186,20 @@ def test_only_the_environments_description_depends_on_the_task(tmp_path):
     source = Path(agent_code.__file__).read_text()
     assert "task_name" in source and not any(f'"{name}"' in source for name in names)
     bridge.close()
+
+
+def test_no_source_file_cites_a_run_on_the_benchmarks_layouts():
+    """Committee review (2026-12-08): nothing in the package is justified by a rollout on RoboDojo's layouts. The
+    record of what earlier versions were built from is in docs/ only."""
+    import re
+
+    root = Path(agent_code.__file__).parents[2]
+    files = [*root.glob("actbridge/src/**/*.py"), *root.glob("actbridge/src/**/*.md"), *root.glob("actbridge/src/**/*.yaml"),
+             *root.glob("src/**/*.py"), root / "model.py", root / "deploy.py"]
+    assert len(files) > 20
+    cited = re.compile(r"agent_probe|\bv\d\.\d+-|full-sol|-ab\d|smoke|\d+ of \d+ |lessons")
+    for path in files:
+        if path.name == "version.py":  # names the run our submitted self-test came from
+            continue
+        found = cited.search(path.read_text())
+        assert not found, (path.name, found.group(0))

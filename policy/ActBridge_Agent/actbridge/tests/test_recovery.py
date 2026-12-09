@@ -68,7 +68,7 @@ def test_joint_readings_and_wound_arms():
     np.testing.assert_allclose(obs.joints("right"), WOUND)
     assert obs.joints("left") is None and not wound(CARD, None)
     assert wound(CARD, WOUND) and wound(CARD, [0, 0, 0, 0, math.nan, 0])
-    assert not wound(CARD, [0.8, 2.2, 2.1, -1.6, 0.0, 1.0])  # a deep press: normal work stays within +-3.2 rad
+    assert not wound(CARD, [0.8, 2.2, 2.1, -1.6, 0.0, 1.0])  # inside the joint limit
 
 
 def test_joint_steps_become_joint_actions_and_cannot_mix_with_poses():
@@ -101,13 +101,13 @@ def test_unwinding_reports_an_arm_that_does_not_get_home_or_is_too_far_gone():
     assert result.failure_code == "too_far" and blown_up.steps == [{}]  # nothing commanded beyond max_travel
 
 
-def test_an_early_settle_stops_holding_once_the_joints_are_home_and_more_arms_go_together():
+def test_more_arms_go_home_together_and_hold_there():
     arm = JointArm(WOUND)
-    result, _ = run(JointHome("right", HOME, 1.0, also={"left": (HOME, 1.0)}, settle_early=True), arm)
-    assert result.success and len(arm.steps) == math.ceil(6.28 / CARD.recovery.joint_step)  # no hold: already home
+    result, _ = run(JointHome("right", HOME, 1.0, also={"left": (HOME, 1.0)}), arm)
+    assert result.success and len(arm.steps) == math.ceil(6.28 / CARD.recovery.joint_step) + CARD.recovery.settle
     np.testing.assert_allclose(arm.joints_now["right"], HOME)
     np.testing.assert_allclose(arm.joints_now["left"], HOME)
     assert all(s["left"].gripper == 1.0 for s in arm.steps)
     stuck = JointArm(WOUND, stuck_at=-3.0)
-    result, _ = run(JointHome("right", HOME, 1.0, settle_early=True), stuck)
+    result, _ = run(JointHome("right", HOME, 1.0), stuck)
     assert not result.success and len(stuck.steps) == math.ceil(6.28 / CARD.recovery.joint_step) + CARD.recovery.settle

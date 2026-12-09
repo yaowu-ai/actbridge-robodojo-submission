@@ -6,18 +6,19 @@ up to `nudges` times, since the episode only ends when the benchmark ends it.
 Images the code asked for with `robo.show` follow the cell's output as a user message. Once more than
 `keep_images + drop_batch` image messages hold pixels, all but the latest `keep_images` are reduced to a note at
 once: the gateway caches the conversation's unchanged prefix, so history is rewritten only every `drop_batch`
-images instead of at every one (which made every turn a cache miss, ~1M uncached input tokens an episode).
+images instead of at every one, which would make every turn a cache miss.
 
 A cell that computes for `cell_compute_s` without moving the device is stopped and told so (waiting for the
-device does not count): cells have no other limit, and a search that does not end held an episode until its
-runner gave up (v4.3.1-s0: finite cells of up to 42 minutes, and five units cut off after 45 minutes without a step).
+device does not count): cells have no other limit, and a search that does not end would hold the episode.
 
-The episode ends when the benchmark ends it, after `budget_s` of wall time, or
-after `max_turns` turns when set. A turn cap alone ended v4.0-ab episodes with hundreds of steps unused.
+The episode ends when the benchmark ends it, after `budget_s` of wall time, or after `max_turns` turns when set.
 
-A request the gateway refuses outright (HTTP 400 "Upstream rejected the request") was retried unchanged in v4.0-full
-600+ times over 84 minutes while the arms stood still. Every `shrink_after` refusals in a row now send less: first
-no image pixels at all, then older cell outputs cut short, then every output but the last.
+A request the gateway refuses outright (HTTP 400 "Upstream rejected the request") is not retried unchanged for
+ever: every `shrink_after` refusals in a row send less: first no image pixels at all, then older cell outputs cut
+short, then every output but the last.
+
+These are service safeguards (cost, time, a refusing endpoint), not manipulation behaviour. They were added after
+such failures in our own RoboDojo runs; docs/agent_submission.md, section 7.8, lists them.
 """
 
 from __future__ import annotations

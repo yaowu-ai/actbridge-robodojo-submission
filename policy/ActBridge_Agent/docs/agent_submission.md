@@ -1,6 +1,6 @@
-# ActBridge_Agent v1.1: notes for the Agent Track review
+# ActBridge_Agent v1.2: notes for the Agent Track review
 
-v1.0 was our first public release (internal version 4.3.2). v1.1 is v1.0 with the episode's step limit removed from everything the agent reads or decides on, after the committee's code review of 2026-12-08 (section 7.7). The internal version numbers below (2.0–4.3.2) refer to our own development history.
+v1.0 was our first public release (internal version 4.3.2). After the committee's code review of 2026-12-08, v1.1 removed the episode's step limit from everything the agent reads or decides on (section 7.7), and v1.2 removed what had been developed from rollouts on RoboDojo's layouts (section 7.8). The internal version numbers below (2.0–4.3.2) refer to our own development history.
 
 This file shows what the RoboDojo Agent Track Rules (published 2026-11-14) ask a submission to make reviewable:
 - the fixed harness, its tools, memory and context assembly;
@@ -39,8 +39,8 @@ The fixed parts are the same for every task and every episode: one system text, 
 
 | What | Where it comes from | Same for every task |
 | --- | --- | --- |
-| System text, part 1 | `actbridge/src/actbridge/agent/knowledge.md`: frames, cameras, the `robo` API, general working advice. The device card's numbers are filled in (`agent/knowledge.py`) | yes |
-| System text, part 2 | `BENCHMARK_RULES` in `src/actbridge_robodojo/agent.py`: how an episode runs (follow the description, including its final state; the episode ends by itself) | yes |
+| System text, part 1 | `actbridge/src/actbridge/agent/knowledge.md`: frames, cameras and what each `robo` call does. The device card's numbers are filled in (`agent/knowledge.py`) | yes |
+| System text, part 2 | `BENCHMARK_RULES` in `src/actbridge_robodojo/agent.py`: how an episode runs (follow the description; the episode ends by itself) | yes |
 | Opening message | `opening()` in `src/actbridge_robodojo/agent.py`: `Task: <obs["instruction"]>`, then `Official task description:` with `obs["extra_info"]["detailed_instruction"]` word for word, then the current `cam_head` image | the frame is fixed; the content is this episode's |
 | Tool | `run_python` (`agent/runtime.py`) | yes |
 | Tool results | the cell's printed output and final expression (up to 8000 characters), images the cell attaches with `robo.show`. Only the last 3 images stay attached; older ones are replaced by a fixed note | this episode's |
@@ -63,9 +63,8 @@ The skill library is `robo` (`agent/robo.py`, described in `knowledge.md`):
 | Reading | `task`, `state`, `show`, `image`, `history`, `camera_info` | the instruction, the arms' grasp points, wrist angles and gripper readings, camera images now and from earlier steps of this episode, camera intrinsics and poses |
 | Geometry | `project`, `back_project`, `triangulate` | pinhole camera geometry: world point to pixel, pixel ray to a horizontal plane, two-view triangulation with the ray gap |
 | Perception | `segment`, `locate` | one SAM 3 mask from a text prompt or a pixel; an object's measured top, footprint and orientation from the masks in two or more views (visual hull) or one view |
-| Motion | `move_to`, `turn_held`, `set_gripper`, `home`, `park`, `wait` | a straight-line move of the grasp point with a given wrist, solved in joint space and checked for reachability before anything moves; turning a held object where the turn is reachable; gripper open/close with a settled reading; return to the start pose; a fixed out-of-the-way pose; holding still |
-| Planning | `can_reach`, `reach_options`, `plan_grip` | reachability queries: which arms and wrists reach a point, or carry an object from one point to another |
-| Other | `help`, `give_up` | call descriptions; give up an impossible task (the first call only asks the model to look again; `sure=True` confirms it) |
+| Motion | `move_to`, `can_reach`, `set_gripper`, `home`, `wait` | a straight-line move of the grasp point with a given wrist, solved in joint space and checked for reachability before anything moves; the same check without moving; gripper open/close; return to the start pose; holding still |
+| Other | `help`, `give_up` | call descriptions; give up an impossible task |
 
 None of them contains a task procedure, a waypoint or a threshold of any task.
 
@@ -87,7 +86,7 @@ All of them end with the episode. The only files written are the trace records (
 - **From the environment object.** Only the standard `get_obs()`, `take_action()` and `is_episode_end()` calls. It reads no step limit, no step counter, no success flag, score, reward, layout, object pose or checker state. It writes nothing to the environment object. `tests/test_deploy.py` checks both.
 - **Steps.** The policy counts the steps it played itself, for its trace records and to avoid keeping the same `cam_head` frame twice. The model never sees that count: cell outputs have no step footer, no `robo` call returns a step count, and the kept frames are numbered in order (`robo.history()`, `show(frame=k)`). It is not compared with any limit. `tests/test_agent.py::test_the_model_is_told_no_step_limit_and_no_step_count` checks the system text and the cell outputs.
 - **Actions.** Every action goes through `take_action` and uses one control step. While the model thinks, no step is taken, skipped or added. When the agent stops before the episode ends (it gave up, or its 5400 s model budget ran out), the adapter sends hold actions until RoboDojo ends the episode. The policy never resets the environment and never sees the official result.
-- **Camera geometry.** The intrinsics and the head camera's pose come from RoboDojo's public camera configuration. The wrist cameras' mounts on the flange were fitted once from our traced runs against the simulator's camera matrices (`actbridge/src/actbridge/devices/robodojo_dual_x5.yaml`, `cameras`). These are properties of the robot, the same for every task.
+- **Camera geometry.** The intrinsics and the head camera's pose come from RoboDojo's camera configuration, and the wrist cameras' mounts from the robot's URDF and configuration (`calibration/derive_device.py`). These are properties of the robot, the same for every task.
 
 ## 6. Models and services
 
@@ -107,25 +106,17 @@ No VLA, no retrieval store, no other perception model and no human in the loop.
 
 The versions are summarised in `docs/development_log.md`.
 
-**7.2 The remaining skills and the general advice were developed on the public layouts.** We built and measured them in RoboDojo episodes on the public evaluation layouts of seeds 0 and 1, in comparisons pooled over many tasks (typically 7–24 configurations per comparison). Seed 2 was kept for held-out checks. This applies to:
-- the hold check: wrist-view thresholds from scripted grasps on 9 tasks;
-- the low grip and short carry hops: 11 tasks;
-- `park`, `reach_options` / `plan_grip`, the give-up guard;
-- several lines of `knowledge.md`'s "Working well".
+**7.2 Up to v1.1, the remaining skills and the general advice were developed on the public layouts. v1.2 removes them.** We had built and measured them in RoboDojo episodes on the public evaluation layouts of seeds 0 and 1, in comparisons pooled over many tasks (typically 7–24 configurations per comparison), with seed 2 held out. The committee's review of 2026-12-08 found that this does not conform: feedback from layout rollouts may not be used to tune parameters or to improve prompts, tools or skills, and pooling it over tasks makes no exception. It named the hold-check thresholds, the low grip and carry hops, the `park` fallback spots, the wrist-yaw hints and `knowledge.md`. v1.2 removes these and everything else of the same kind; section 7.8 lists each item.
 
-None of it is chosen by task. We did not tune anything on a single task for this version. The device card's `lessons` record where each measured constant came from, and some of these name the tasks measured on. The model never sees them.
+**7.3 Device constants now come from RoboDojo's own files.** `calibration/derive_device.py` computes them from the robot's URDF and finger mesh and from the robot, camera and scene configuration, without a simulator; `calibration/derive_device.log` is its output.
+- Fingertip length: 0.1576 m, joint7's origin plus the far end of the finger mesh. Up to v1.1 it was 0.157, measured from descents in simulation.
+- Table height: 0.765 m, the table's centre height plus half its thickness. Up to v1.1 it was 0.7656, from depth images of our early runs.
+- Cameras: the head camera from the camera configuration; the wrist cameras from the URDF's fixed joints and the robot configuration. Up to v1.1 the wrist mounts were fitted from traced runs. The computed mounts agree with the fitted ones to 0.001 mm.
+- Kinematics: the URDF's joints, as before; the joint limit is joint6's own (3.14 rad).
 
-**7.3 Device constants measured in simulation.**
-- Fingertip length: 0.157 m beyond the flange. RoboDojo's config says 0.145, but descents planned with it stalled on the table.
-- Table height: 0.7656 m, from depth images of our early depth-based runs.
-- Kinematics: RoboDojo's `X5A.urdf`, checked against observed flange poses.
-- Gripper reading thresholds, and the step lengths of the motion layer.
+The card's `sources` section says where each value comes from. Some constants are still set by hand and were set while we developed in RoboDojo's simulator: the reading above which a closed gripper counts as holding (0.03), the steps a gripper command is held (6), the hop length and turn per control step (0.03 m, 10 degrees), the reached tolerance (0.015 m), the table clearance (0.005 m), the joint-home settings and the IK solver's settings. They are identical for every task. We have not re-derived them; `calibration/PROTOCOL.md` proposes to measure them in a scene that contains no RoboDojo layout or object.
 
-These describe the robot and the fixed scene, and are identical for every task.
-
-**7.4 The model and effort were chosen after local comparisons.**
-- **Effort:** `high` over `medium` from 24 paired units (+11.3 ± 8.3 points per unit, 2 SE).
-- **Model:** `gpt-6.2-sol` over `gpt-6.1-sol` from 8 units on seed 0, 4 episodes each (+8.4 ± 17.7). We cannot say the choice was independent of rollout results.
+**7.4 Model and effort.** v1.2 runs `gpt-6.2-sol` at reasoning effort `high`. The effort is the setting the team designates for its submission. The model was chosen, up to v1.1, after a comparison on the public layouts: `gpt-6.2-sol` over `gpt-6.1-sol` from 8 units on seed 0 (+8.4 ± 17.7 points per unit, 2 SE). It is unchanged in v1.2; we cannot show that this choice is independent of that comparison, and leave it to the committee to rule on.
 
 **7.5 The code of our local submission run, and how this package differs.** The run `v4.3.1-s0` used our own WebSocket server. It ran on two code versions:
 - **4.3.1** (`8cf084b`): every unit, 1679 episode starts;
@@ -162,7 +153,38 @@ The committee ruled that reasoning or gating on `step_lim` or on the steps left 
 - `deploy.py` passes `get_obs()` on unchanged;
 - cell outputs have no footer; `robo.steps` is gone and `robo.state()` has only the arms; the replies of `move_to`, `set_gripper`, `home` and `wait` no longer carry a `steps` entry; kept `cam_head` frames are numbered in order instead of by step (`show(frame=k)`);
 - the system text does not mention a step budget;
-- `robo.give_up()` asks the model to look again, and `robo.give_up(sure=True)` gives up;
+- `robo.give_up()` asks the model to look again, and `robo.give_up(sure=True)` gives up (v1.2 removed the asking: `give_up()` gives up, 7.8);
 - the driver knows no limit: RoboDojo ends the episode.
 
 The self-test score of 7.6 was obtained with the step limit visible, so it does not describe v1.1. We have run no simulator episode with v1.1 and chose nothing in it from rollout results.
+
+**7.8 v1.2: what came from layout rollouts is removed (committee review, 2026-12-08).** "From" is where the item's value or its existence came from in our development; the runs are named in `docs/removed_in_v1.2.md`, which keeps the v1.1 card's `lessons` word for word.
+
+| Item in v1.1 | From | v1.2 |
+| --- | --- | --- |
+| Hold check by the wrist camera: rise 0.06 m, patch 140 px, change thresholds 50 / 65, view retaken after a 15 degree turn, `hold_check` / `hold_change` / `hold_note` in replies | scripted grasps with ground truth on 9 tasks; agent runs | removed; `holding` is the gripper reading alone |
+| Carry hops of 0.02 m with the gripper closed | carry probe on 11 tasks | removed; every move uses the same hop |
+| Advice to grip low, and the 0.045 m depth | the same carry probe | removed from `knowledge.md` |
+| Settling a move for up to 6 more steps | scripted picks on 9 tasks | removed |
+| `robo.park` and its fallback spots | a probe on 7 tasks; one task's smoke run | removed |
+| The wrist adjusted by `move_to` itself (lower pitch, fingers swapped) and the "fingers are swapped" hint; "reachable instead" in refusals | agent runs; one task's failure | removed; an unreachable wrist is refused, nothing else |
+| `robo.reach_options`, `robo.plan_grip`, `robo.turn_held` | agent runs (refused moves, refused turns) | removed |
+| `stopped` notes on a descent that ended short | agent runs | removed |
+| `locate`: the "table or the background" refusal (0.60 m), the `shift_m` note (0.02 m) | measurement probes | removed |
+| `triangulate`: the "not the same spot" note (8 mm) and the 5 mm / 10 degree hints | failure analysis of an agent run | removed; `gap_m` and `angle_deg` are still returned |
+| `set_gripper`: `width_m` (0.10 m per unit of reading), settling that ends when the reading stops changing | traces of one task; agent runs | removed; a gripper command is held a fixed 6 steps |
+| `robo.home` ending its hold early (0.02 rad) | agent runs | removed |
+| `give_up` asking once more before giving up | agent runs | removed; `give_up()` gives up |
+| The sandbox's hint after a refused import | an agent run | removed |
+| A frame kept every 5 steps of `robo.wait` | an agent run on one task | a frame after every step: no interval to choose |
+| `knowledge.md`: the "Working well" section and the advice in the call descriptions; "for most tasks: both grippers fully open and both arms back at their start poses" in the episode rules | agent runs | removed; the text describes frames, units and what each call does |
+| Fingertip length, table height, wrist camera mounts, joint bound 3.45 rad | measured or fitted in simulation runs | computed from RoboDojo's files (7.3) |
+| The older grasp primitives and their constants (reach radius, grasp tilts, descent miss, grasp depths), unused by this agent | earlier versions' runs | deleted from the package |
+
+What v1.2 cannot undo, and asks the committee to rule on:
+- **The design itself.** Code as actions, the `robo` calls that remain (`move_to` with a reachability check before anything moves, `locate` from SAM 3 masks, the frame history), joint-space control on the policy side: all of it was designed while we ran RoboDojo, and choices among designs were informed by what we saw there.
+- **Service safeguards.** The retry of transient gateway errors, sending less after repeated refusals, the 600 s limit on a cell's computing time, the 5400 s model budget, and dropping older images to keep requests cacheable. They were added after such failures in our runs. They concern the service, not manipulation.
+- **Hand-set constants** (7.3).
+- **The planning model** (7.4).
+
+We do not know v1.2's score. The self-test of 7.6 (63.29) was obtained with v1.0's code, and does not describe v1.2. One check that the package runs was made on 2026-12-09 (fresh XPolicyLab, RoboDojo a2bf7a7, seed 0): the `EVAL_ENV_TYPE=debug` loop, 10 of 10 episodes, and two tasks in the simulator, stack_blocks and swap_blocks, 2 episodes each, all four successful. Nothing in v1.2 was changed after it. Four episodes say nothing about the score. The committee recommends re-running the full summary once the version is frozen; we will, and its results will not be used to change the version.
