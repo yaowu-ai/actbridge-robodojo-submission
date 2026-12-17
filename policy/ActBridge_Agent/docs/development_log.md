@@ -78,3 +78,8 @@ The committee answered that measuring hand-set constants in a self-built scene c
 Card values changed: hold reading 0.03 → 0.0736, gripper steps 6 → 9, hop 0.03 → 0.01 m, turn 10 → 20 degrees, tolerance 0.015 → 0.01 m, table clearance 0.005 → 0, home settle 5 → 0. No removed behaviour returns. Three rules were amended after the data was seen, because as written they gave no usable value; `PROTOCOL.md` lists them with both outcomes, and `results.yaml` holds both.
 
 Tests: 101 CPU tests. v1.3 has not been run on a RoboDojo layout, and nothing in it was chosen from one; the `EVAL_ENV_TYPE=debug` loop, which loads no layout, finished 10 of 10 episodes with it (2026-12-09). The full summary will be run once on the frozen version and nothing will be changed from it.
+
+## v1.3: self-test and official evaluation (2026-12)
+
+- **Self-test:** seed 0, the 46 non-Open configurations, native episode counts, `gpt-6.2-sol` at effort `high`; run once on the frozen version, nothing changed from it. Generalization 31.73, Precision 24.34, Long-Horizon 38.52, Memory 69.30; Agent-board score **40.97**, SR 26.81 (`results/v1.3-s0/official_summary.md`). v1.0 on the same seed: 63.29.
+- **Committee's evaluation:** seed 3, the same scope. Generalization 31.54, Precision 28.22, Long-Horizon 41.20, Memory 72.95; Agent-board score **43.48**, SR 29.21 (`results/official-seed3/official_summary.md`). Listed on the leaderboard on 2026-12-16 as "ActBridge v1.0", without a star.

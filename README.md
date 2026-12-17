@@ -19,48 +19,48 @@ per-task notes, programs or examples, no memory across episodes, and no training
 
 ## Result
 
-> **This result is v1.0's, not the current code's.** After the committee's code review of 8 December 2026, v1.1
-> removed the episode's step limit and v1.2 removed every skill, constant and piece of advice that had been developed
-> from rollouts on RoboDojo's layouts
-> ([review notes, 7.7 to 7.9](policy/ActBridge_Agent/docs/agent_submission.md)); v1.3 measured the remaining hand-set
-> motion constants in a calibration scene without RoboDojo layouts or objects. v1.3's full self-test has not
-> been run yet and its score is unknown. The paper and the open logs describe v1.0.
+**Official evaluation.** The RoboDojo committee ran v1.3 itself on its seed 3: the 34 scored tasks at their native
+50 episodes per task, `gpt-6.2-sol` at reasoning effort `high`. The entry is listed on the
+[leaderboard](https://robodojo-benchmark.com/leaderboard) as "ActBridge v1.0" (added 2026-12-16), without a star,
+third of the agent entries that conform to the Agent Track Rules.
 
-Self-evaluation of v1.0, scored by RoboDojo's own `summarize`: seed 0, the 34 scored tasks
-(46 configurations) at their native 50 episodes per task, 1,700 episodes, `gpt-6.2-sol` at reasoning effort `high`.
-
-| | Generalization | Precision | Long-Horizon | Memory | **Agent-board score** |
+| v1.3 | Generalization | Precision | Long-Horizon | Memory | **Agent-board score** |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Score | 49.62 | 49.52 | 63.58 | 90.43 | **63.29** |
-| Success rate (%) | 43.50 | 42.25 | 49.00 | 90.33 | 56.27 |
+| Official, seed 3: score | 31.54 | 28.22 | 41.20 | 72.95 | **43.48** |
+| Official, seed 3: success rate (%) | 25.00 | 14.75 | 10.75 | 66.33 | 29.21 |
+| Our self-test, seed 0: score | 31.73 | 24.34 | 38.52 | 69.30 | 40.97 |
+| Our self-test, seed 0: success rate (%) | 24.67 | 11.50 | 7.75 | 63.33 | 26.81 |
 
-The Agent board ranks by the mean of these four dimensions; Open tasks are not counted. The full output is
-[`results/v4.3.1-s0/official_summary.md`](results/v4.3.1-s0/official_summary.md) (`v4.3.1-s0` is our internal run
-name, and the policy there is called `ActBridgeCode_gpt_6_2_sol`).
+The Agent board ranks by the mean of these four dimensions; Open tasks are not counted. The committee's summary is
+[`results/official-seed3/official_summary.md`](results/official-seed3/official_summary.md). Our self-test was run
+once on the frozen v1.3, as the committee recommended, and nothing was changed from it:
+[`results/v1.3-s0/official_summary.md`](results/v1.3-s0/official_summary.md).
 
-Three things to know when reading this number:
-
-- It is our own run, not a committee-run result, on one seed.
-- The run used our own policy server; this package serves the same agent under XPolicyLab's server. The
-  differences are listed in the [review notes, section 7.5](policy/ActBridge_Agent/docs/agent_submission.md).
-- Every unit ran once. Units interrupted by infrastructure were resumed from RoboDojo's per-episode manifest;
-  none was rerun for its score.
+**v1.0 scored 63.29 in our self-test, and did not conform.** That run (seed 0, 1,700 episodes,
+[`results/v4.3.1-s0/official_summary.md`](results/v4.3.1-s0/official_summary.md); `v4.3.1-s0` is our internal run
+name) was made before the committee's code review of 8 December 2026. The review found that v1.0 read the episode's
+step limit and had been tuned from rollouts on RoboDojo's layouts. v1.1 removed the step limit, v1.2 every skill,
+constant and piece of advice developed from such rollouts
+([review notes, 7.7 to 7.9](policy/ActBridge_Agent/docs/agent_submission.md)), and v1.3 measured the remaining
+hand-set motion constants in a calibration scene without RoboDojo layouts or objects. On the same seed the score
+fell from 63.29 to 40.97. The open logs describe the v1.0 run; the paper covers all of it.
 
 ![Head-camera frames from three episodes of the submitted run](docs/assets/episodes.png)
 
-*Three episodes of the submitted run, with the share of the episode elapsed. Top: a stack solved by one arm in a
+*Three episodes of the v1.0 run, with the share of the episode elapsed. Top: a stack solved by one arm in a
 fifth of the step budget. Middle: a bimanual fold that needs nearly all of it. Bottom: a typical failure, an
 insertion that runs out of steps and ends with partial credit.*
 
 <details>
-<summary>Per-task scores, compared with our earlier version that used per-task knowledge</summary>
+<summary>Per-task scores of v1.3, v1.0 and our earlier version that used per-task knowledge</summary>
 
-![Per-task scores of v4.2 and ActBridge Agent](docs/assets/per_task.png)
+![Per-task scores of v4.2, v1.0 and v1.3](docs/assets/per_task.png)
 
-Open circles are our internal version 4.2, which had per-task notes or programs on the 12 tasks marked †, and
-scored 62.2 on the same four dimensions. It does not conform to the current rules. On those 12 tasks the conforming
-agent is 12.0 ± 12.4 points lower; on the other 22 it is 10.2 ± 6.5 higher (± 2 SE over tasks; the two versions
-also differ in the model and in general changes).
+Filled circles are the official scores of v1.3 and the bars our self-test of it on seed 0. Squares are v1.0. Open
+circles are our internal version 4.2, which had per-task notes or programs on the 12 tasks marked † and scored 62.2
+on the same four dimensions. Paired per task on seed 0, v1.3 is 21.9 ± 8.4 points below v1.0 (± 2 SE over the 34
+tasks), and v1.0 was 12.0 ± 12.4 below v4.2 on the 12 tasks marked † and 10.2 ± 6.5 above it on the other 22 (the
+two also differ in the model).
 
 </details>
 
@@ -130,7 +130,9 @@ policy/ActBridge_Agent/          the XPolicyLab policy adapter; copy into XPolic
 │                                the code-agent runtime (step bridge, sandbox, robo)
 ├── docs/agent_submission.md     what the model reads, its tools and memory, what we disclose
 └── docs/development_log.md      versions, the submitted run, packaging changes
-results/v4.3.1-s0/               RoboDojo's summarize output of the submitted self-test
+results/official-seed3/          the committee's summary of its evaluation of v1.3 (seed 3)
+results/v1.3-s0/                 RoboDojo's summarize output of our self-test of v1.3 (seed 0)
+results/v4.3.1-s0/               the same for v1.0 (seed 0)
 paper/actbridge_agent.pdf        the paper (preprint)
 ```
 
@@ -139,7 +141,7 @@ paper/actbridge_agent.pdf        the paper (preprint)
 The archive attached to the [v1.0 release](https://github.com/yaowu-ai/actbridge-robodojo-submission/releases/tag/v1.0)
 (`actbridge-agent-logs-v4.3.1-s0.tar.xz`, 19 MB) holds what section 5 of the protocol asks for:
 
-- the complete record of the submitted run: RoboDojo's result file and the agent's trace for each of the 1,700
+- the complete record of the v1.0 run: RoboDojo's result file and the agent's trace for each of the 1,700
   episodes (every cell the model wrote, its output, every executed motion, every failed model request);
 - the development ledger from the first version of this runtime onward, with every paired A/B, including the
   versions that used per-task knowledge and the changes that were rejected;
@@ -155,13 +157,13 @@ the committee's earlier answers allowed. After the rules of 14 November, version
 tasks (`pour`, `slide`, `insert` and others). What remained in v1.0 was developed and measured in comparisons
 pooled over many tasks on the public layouts of seeds 0 and 1. v1.0 is internal version 4.3.2 packaged for XPolicyLab.
 The committee's code review of 8 December found two things that do not conform: the agent read the episode's step
-limit, and pooled rollouts on the layouts had been used to tune it. v1.1 removed the first and v1.2 the second; v1.3 measured the hand-set motion constants in our own scene. The
+limit, and pooled rollouts on the layouts had been used to tune it. v1.1 removed the first and v1.2 the second; v1.3 measured the hand-set motion constants in our own scene. The committee evaluated v1.3 (43.48). The
 [review notes](policy/ActBridge_Agent/docs/agent_submission.md) state all of this in detail.
 
 ## Paper
 
 *ActBridge Agent: Task-Agnostic Code-as-Action for Bimanual Manipulation.* Honggang Jiang\*, Wen Tian, Zhihao Xu, Wenzhuo Xue, Hongru Hua, Yanjian Zou, Donghai Shi. Yaowu Tech · DeepSense. (\* project lead and core contributor)
-[PDF](paper/actbridge_agent.pdf) (preprint, 24 pages); the arXiv link will be added here.
+[PDF](paper/actbridge_agent.pdf) (preprint, 26 pages); the arXiv link will be added here.
 
 ## License and acknowledgements
 
